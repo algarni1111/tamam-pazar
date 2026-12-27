@@ -1,0 +1,26 @@
+// صفحة طريقة الاستخدام بالعربية والتركية. كل خطوة: [العنوان, الفقرات]. {key} يُستبدل باسم الزر أو الخانة كما يظهر في الموقع
+const HELP = {
+  supplier: [[
+    ['افتح حسابك', ['اضغط {joinSup}.', 'اكتب اسم المنشأة والمدينة واسم المسؤول والجوال مع رمز الدولة، مثل +90، والبريد وكلمة مرور من 10 أحرف على الأقل.', 'اقرأ الشروط وضع علامة الموافقة، ثم اضغط {create}.', 'تراجع الإدارة حسابك. أضف بضاعتك أثناء الانتظار، وستظهر في السوق بعد الموافقة.']],
+    ['أضف بضاعتك وصورها', ['من صفحة {mine} اضغط {add}، ثم {addPhoto}. يمكنك إضافة 6 صور، والأولى هي التي تظهر في السوق.', 'اختر القسم والنوع، واكتب الموديل والمقاس ووحدة البيع.', 'اكتب سعر الوحدة بالدولار، وأقل كمية للطلب، ومدة التجهيز بالأيام.', 'في الملابس اختر القماش والموسم. وفي الأغذية يمكنك كتابة سعر خاص للكمية الصغيرة.', 'ضع علامة على {madeQ}، ثم اضغط {save}.']],
+    ['رد على عروض التجار', ['تصلك العروض في صفحة {talks}، وفي كل عرض سعر وكمية ومدة تجهيز.', 'اضغط {accept} إذا ناسبك العرض، أو اكتب أرقامك في {counter}.', 'اكتب رسائلك بلغتك. الموافقة تُلزم الطرفين بالأرقام المكتوبة.']],
+    ['ادفع العمولة واشحن', ['بعد الاتفاق تظهر لك بيانات التحويل البنكي داخل صفحة المفاوضة. العمولة 3% من إجمالي الاتفاق.', 'عندما تؤكد الإدارة وصول العمولة تظهر لك بيانات التاجر وتظهر له بياناتك.', 'رتّب مع التاجر دفع ثمن البضاعة وشحنها مباشرة.']],
+  ], [
+    ['Hesabınızı açın', ['{joinSup} düğmesine basın.', 'Firma adını, şehri, yetkili kişiyi, ülke koduyla telefonu (örneğin +90), e-postayı ve en az 10 karakterli bir şifreyi yazın.', 'Şartları okuyup kutuyu işaretleyin, sonra {create} düğmesine basın.', 'Yönetim hesabınızı inceler. Beklerken ürünlerinizi ekleyin; onaydan sonra pazarda görünürler.']],
+    ['Ürününüzü ve fotoğraflarını ekleyin', ['{mine} sayfasında {add}, ardından {addPhoto} düğmesine basın. 6 fotoğraf ekleyebilirsiniz; pazarda ilki görünür.', 'Bölümü ve ürün türünü seçin; modeli, ölçüyü ve satış birimini yazın.', 'Birim fiyatı (USD), minimum siparişi ve hazırlık süresini (gün) yazın.', 'Giyimde kumaşı ve mevsimi seçin. Gıdada küçük miktar için ayrı fiyat yazabilirsiniz.', '{madeQ} kutusunu işaretleyin, sonra {save} düğmesine basın.']],
+    ['Alıcıların tekliflerini yanıtlayın', ['Teklifler {talks} sayfasına gelir. Her teklifte fiyat, miktar ve hazırlık süresi vardır.', 'Teklif uygunsa {accept} düğmesine basın veya {counter} bölümüne kendi rakamlarınızı yazın.', 'Mesajlarınızı Türkçe yazın. Kabul edilen rakamlar iki tarafı da bağlar.']],
+    ['Komisyonu ödeyin, ürünü gönderin', ['Anlaşmadan sonra banka bilgileri pazarlık sayfasında görünür. Komisyon, anlaşma tutarının %3’üdür.', 'Yönetim komisyonun ulaştığını onaylayınca iki tarafın iletişim bilgileri açılır.', 'Ürün bedelini ve sevkiyatı alıcıyla doğrudan düzenleyin.']],
+  ]],
+  buyer: [[
+    ['ابحث عن البضاعة', ['افتح {market} واختر القسم، أو اكتب ما تريد في خانة البحث.', 'في الملابس يمكنك التصفية حسب الموسم، وفي الأغذية اختر {fewOnly}.', 'افتح البضاعة لترى الصور والسعر وأقل كمية ومدة التجهيز وتقييم المورّد.']],
+    ['افتح حسابك', ['اضغط {joinBuyer}.', 'اكتب اسم المنشأة والمدينة واسمك والجوال مع رمز الدولة، مثل +966، والبريد وكلمة مرور من 10 أحرف على الأقل.', 'اقرأ الشروط وضع علامة الموافقة، ثم اضغط {create}. الموقع مجاني لك.']],
+    ['قدّم عرضك وتفاوض', ['في صفحة البضاعة اكتب سعرك وكميتك ومدة التجهيز، ثم اضغط {send}.', 'تابع الردود في صفحة {talks}. وافق على عرض المورّد أو قدّم عرضًا آخر.', 'اطلب عينة قبل الكمية الكبيرة. الموافقة تُلزم الطرفين بالأرقام المكتوبة.']],
+    ['استلم بضاعتك وقيّمها', ['بعد أن يدفع المورّد العمولة تظهر لك بياناته.', 'اتفق معه مباشرة على الدفع والشحن والفحص. المنصة لا تستلم ثمن البضاعة.', 'راجع متطلبات دخول بضاعتك في صفحة {rules}، وتأكد منها مع مخلّص جمركي.', 'بعد الاستلام افتح المفاوضة وقيّم البضاعة.']],
+  ], [
+    ['Ürünü bulun', ['{market} sayfasını açıp bölüm seçin veya arama kutusuna yazın.', 'Giyimde mevsime göre süzebilir, gıdada {fewOnly} seçeneğini işaretleyebilirsiniz.', 'Fotoğrafları, fiyatı, minimum siparişi, hazırlık süresini ve tedarikçi puanını görmek için ürünü açın.']],
+    ['Hesabınızı açın', ['{joinBuyer} düğmesine basın.', 'Firma adını, şehri, adınızı, ülke koduyla telefonu (örneğin +966), e-postayı ve en az 10 karakterli bir şifreyi yazın.', 'Şartları okuyup kutuyu işaretleyin, sonra {create} düğmesine basın. Site alıcılar için ücretsizdir.']],
+    ['Teklif verin ve pazarlık edin', ['Ürün sayfasında fiyatınızı, miktarı ve hazırlık süresini yazıp {send} düğmesine basın.', 'Yanıtları {talks} sayfasından izleyin. Teklifi kabul edin veya karşı teklif verin.', 'Büyük siparişten önce numune isteyin. Kabul edilen rakamlar iki tarafı da bağlar.']],
+    ['Ürünü teslim alın ve değerlendirin', ['Tedarikçi komisyonu ödeyince iletişim bilgileri size açılır.', 'Ödeme, sevkiyat ve kontrolü doğrudan onunla kararlaştırın. Platform ürün bedelini tahsil etmez.', 'Ürününüzün Suudi Arabistan’a giriş şartlarına {rules} sayfasından bakın ve gümrük müşavirine doğrulatın.', 'Teslimattan sonra pazarlığı açıp ürünü değerlendirin.']],
+  ]],
+};
+const HELP_TIPS = [['صوّر المنتج في ضوء النهار وعلى سطح مستوٍ.', 'أضف صورة للمنتج كاملًا، وصورة قريبة للقماش أو البطاقة.', 'لا تكتب رقم جوال أو اسم المنشأة في الصورة أو الوصف.'], ['Ürünü gün ışığında, düz bir zeminde çekin.', 'Ürünün tamamını, ayrıca kumaşı veya etiketi yakından gösterin.', 'Fotoğrafa veya açıklamaya telefon numarası ya da firma adı yazmayın.']];
