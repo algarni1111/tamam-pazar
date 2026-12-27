@@ -87,3 +87,5 @@ main{padding-bottom:72px}
 .tick{display:flex;gap:10px;align-items:flex-start}.tick input{width:20px;height:20px;min-height:0;margin:3px 0 0;flex:none}
 .steps{counter-reset:s;display:grid;gap:28px}.steps>li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px}.steps>li::before{content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--brand);color:#fff;font:700 20px/1 var(--display)}.steps h2{padding-top:7px}.steps ul,.legal .need ul{margin:0;padding-inline-start:20px;list-style:disc}.steps ul li{margin-bottom:8px;max-width:66ch}
 .wa{display:inline-flex;align-items:center;gap:8px}.wa svg{width:22px;height:22px;flex:none;color:var(--buy)}#foot .wa{font-weight:600;color:var(--ink);min-height:44px;justify-self:start}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}.ways .box{display:grid;gap:8px;align-content:start}.legal p.box{margin:0;max-width:none}
+.chips a{white-space:nowrap;flex:none}.legal .chips{flex-wrap:wrap;overflow:visible;margin-inline:0;padding:0}@media(max-width:600px){.legal .chips a{padding:0 14px}}
