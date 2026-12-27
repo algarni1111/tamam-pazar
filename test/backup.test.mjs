@@ -49,6 +49,7 @@ test('old copies go, and deleted photos go after them', async t => {
   assert.ok(!files.has('photos/p1') && files.has('photos/p2')); assert.equal(has('db/'), 30); assert.ok(!b.state().late); now += 2 * DAY; assert.ok(b.state().late);
 });
 test('half-finished settings are reported, not used', () => {
-  const of = e => Backup({ sql: new DatabaseSync(':memory:'), data: '', env: e }).state(); assert.deepEqual([of({}).on, of({}).problem], [false, undefined]);
-  assert.match(of({ ...env, BACKUP_SECRET: '' }).problem, /BACKUP_SECRET/); assert.match(of({ ...env, BACKUP_PASSWORD: 'short' }).problem, /20/); assert.match(of({ ...env, BACKUP_URL: 'http://example.com/b' }).problem, /https/);
+  const of = e => Backup({ sql: new DatabaseSync(':memory:'), data: '', env: e }).state(); assert.equal(of({}).on, false); assert.match(of({ PATH: 'x' }).problem, /no BACKUP_/);
+  assert.equal(of({ ...env, BACKUP_SECRET: ' ' }).problem, 'empty BACKUP_SECRET'); assert.equal(of({ BACKUP_ID: 'x', BACKUP_URL: '' }).problem, 'missing BACKUP_SECRET, BACKUP_PASSWORD; empty BACKUP_URL');
+  assert.ok(of(Object.fromEntries(Object.entries(env).map(([k, v]) => [`\u200f${k} `, `\u200e"${v}" `]))).on, 'pasted marks were not ignored'); assert.match(of({ ...env, BACKUP_PASSWORD: 'short' }).problem, /20/); assert.match(of({ ...env, BACKUP_URL: 'http://example.com/b' }).problem, /https/);
 });

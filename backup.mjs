@@ -28,9 +28,13 @@ export async function unseal(pw, name, b) {
 }
 
 const NAMES = ['BACKUP_URL', 'BACKUP_ID', 'BACKUP_SECRET', 'BACKUP_PASSWORD'];
+// Names and values pasted on a phone can carry spaces, quotes or invisible direction marks
+const clean = v => String(v ?? '').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
 function config(env) {
-  const v = NAMES.map(k => String(env[k] || '').trim()); if (!v.some(Boolean)) return {};
-  const missing = NAMES.filter((k, i) => !v[i]); if (missing.length) return { problem: 'missing ' + missing.join(', ') };
+  const got = new Map(Object.keys(env).map(k => [clean(k).toUpperCase(), clean(env[k])]).filter(([k]) => NAMES.includes(k)));
+  if (!got.size) return { problem: 'no BACKUP_ settings reached the server' };
+  const v = NAMES.map(k => got.get(k) || ''), missing = NAMES.filter(k => !got.has(k)), empty = NAMES.filter(k => got.get(k) === '');
+  if (missing.length || empty.length) return { problem: [missing.length && 'missing ' + missing.join(', '), empty.length && 'empty ' + empty.join(', ')].filter(Boolean).join('; ') };
   const url = v[0].replace(/\/+$/, ''); if (!/^(https:\/\/[^/?#\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/[^/?#\s]+$/.test(url)) return { problem: 'BACKUP_URL should look like https://ACCOUNT.r2.cloudflarestorage.com/BUCKET' };
   if (v[3].length < 20) return { problem: 'BACKUP_PASSWORD needs at least 20 characters' };
   return { on: true, url, id: v[1], secret: v[2], pw: v[3] };
