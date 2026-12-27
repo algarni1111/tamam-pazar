@@ -21,6 +21,13 @@ const TXT = {
   alertsN: ["أرسل لي بريدًا عند وصول عرض أو رسالة أو اتفاق","Teklif, mesaj veya anlaşma olunca e-posta gönder"],
   alertsHow: ["إذا كنت داخل المفاوضة فلن يصلك بريد. وإذا لم تفتحها يصلك تنبيه واحد في اليوم عن كل مفاوضة.","Pazarlık sayfası açıksa e-posta gelmez. Açmadığınız her pazarlık için günde en fazla bir bildirim gelir."],
   mailOff: ["إرسال البريد غير مفعّل في هذه النسخة.","Bu sürümde e-posta gönderimi kapalı."],
+  backupT: ["النسخ الاحتياطي", "Yedekleme"],
+  backupLast: ["آخر نسخة ناجحة", "Son başarılı yedek"],
+  backupNone: ["لم تُحفظ أي نسخة بعد.", "Henüz yedek alınmadı."],
+  backupOff: ["النسخ الاحتياطي متوقف. أكمل إعداداته في الاستضافة.", "Yedekleme kapalı. Barındırma ayarlarını tamamlayın."],
+  backupBad: ["آخر محاولة لم تنجح أو تأخرت. راجع إعدادات التخزين.", "Son yedek başarısız oldu veya gecikti. Depolama ayarlarını kontrol edin."],
+  backupNow: ["احفظ نسخة الآن", "Şimdi yedekle"],
+  backupOk: ["حُفظت النسخة", "Yedek alındı"],
   mailTest: ["أرسل لي رسالة تجربة","Deneme mesajı gönder"],
   mailSent: ["أُرسلت. راجع البريد الوارد وغير المهم","Gönderildi. Gelen kutusu ve spam klasörüne bakın"],
   erase: ["احذف بياناته","Verilerini sil"],
@@ -296,6 +303,7 @@ const PHRASE_T = {
 };
 const ERR = {
   agree: ["وافق على الشروط وسياسة الخصوصية لإنشاء الحساب.","Hesap açmak için şartları ve gizlilik politikasını kabul edin."],
+  backup: ["لم تُحفظ النسخة. راجع إعدادات التخزين في الاستضافة.", "Yedek alınamadı. Barındırmadaki depolama ayarlarını kontrol edin."],
   mail: ["لم تُرسل الرسالة. راجع إعدادات البريد في الاستضافة.","Mesaj gönderilemedi. Barındırmadaki e-posta ayarlarını kontrol edin."],
   owes: ["عليه عمولة لم تُدفع. أغلق الصفقة أولًا ثم احذف بياناته.","Ödenmemiş komisyonu var. Önce anlaşmayı kapatın."],
   stars: ["اختر درجة لكل بند من الثلاثة.","Üç başlığın her biri için puan seçin."],

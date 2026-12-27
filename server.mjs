@@ -3,11 +3,12 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite'; import { createRequire } from 'node:module';
 const { Core } = createRequire(import.meta.url)('./public/core.js'), Bot = createRequire(import.meta.url)('./bot.js');
-import { Mail } from './mail.mjs'; import vm from 'node:vm';
+import { Mail } from './mail.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm';
 
 const env = process.env, here = import.meta.dirname, data = path.resolve(env.DATA_DIR || path.join(here, 'data')), pub = path.join(here, 'public');
 const secure = env.NODE_ENV === 'production', DAY = 864e5;
 fs.mkdirSync(path.join(data, 'photos'), { recursive: true });
+await restore(env, data);
 const sql = new DatabaseSync(path.join(data, 'platform.db'));
 sql.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
   CREATE TABLE IF NOT EXISTS row(kind TEXT, id TEXT, json TEXT NOT NULL, PRIMARY KEY(kind,id));
@@ -43,6 +44,8 @@ const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'settin
 const emailOf = id => Q.emailOf.get(id)?.email;
 mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE: vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';TYPE_T') });
 const meOut = id => { const u = core.call(id, 'me'); return u && { ...u, email: emailOf(id), mailOn: mail.on }; };
+
+const backup = Backup({ sql, data, env });
 
 const kdf = promisify(scrypt), sha = s => createHash('sha256').update(s).digest('hex');
 const hash = async (pw, salt = randomBytes(16).toString('hex')) => `${salt}:${(await kdf(pw, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 2 ** 20 })).toString('hex')}`;
@@ -101,6 +104,7 @@ async function api(name, req, res, uid, token, ip) {
   if (uid) limit('u' + uid, 6000); else limit('g' + ip, 3000);
   if (name === 'me') return uid ? meOut(uid) : null;
   if (name === 'mailTest') { if (!uid) fail('login', 401); limit('e' + uid, 3); return await mail.test(uid) || fail('mail', 502); }
+  if (name === 'backupNow') { if (core.user(uid)?.role !== 'admin') fail('role', 403); limit('k' + uid, 5); return (backup.on && await backup.run()) || fail('backup', 502); }
   if (name === 'erase') {
     const { photos } = core.call(uid, 'erase', a); Q.delAll.run(a.id); Q.delLogin.run(a.id); mail.wipe(a.id); Q.clearTr.run(); // the translation cache may hold this person's words
     for (const p of photos) if (Q.photo.get(p)) { Q.delPhoto.run(p); fs.rmSync(path.join(data, 'photos', p), { force: true }); } return true;
@@ -112,7 +116,7 @@ async function api(name, req, res, uid, token, ip) {
     try { return await job; } finally { if (trBusy.get(key) === job) trBusy.delete(key); }
   }
   const out = core.call(uid, name, a);
-  if (name === 'overview') { const m = new Map(Q.emails.all().map(x => [x.user, x.email])); out.users.forEach(u => u.email = m.get(u.id)); }
+  if (name === 'overview') { const m = new Map(Q.emails.all().map(x => [x.user, x.email])); out.users.forEach(u => u.email = m.get(u.id)); out.backup = backup.state(); }
   return out;
 }
 
