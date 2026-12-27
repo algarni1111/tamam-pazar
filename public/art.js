@@ -1,4 +1,4 @@
-// One drawing per section, 64 × 64. Colours come from the glaze it sits on: a (main), b (second), c (accent)
+// One drawing per section, 64 × 64. Colours come from style.css: a (main), b (second), c (accent)
 const ART = {
   fashion: '<path class="a" d="M22 9L7 17l5 13 7-3v29h26V27l7 3 5-13-15-8c-2 5-5 7-10 7s-8-2-10-7z"/><path class="b" d="M19 36h26v6H19z"/><path class="c" d="M19 46h26v4H19z"/>',
   textile: '<path class="b" d="M12 18h32v36l-5.300-5-5.300 5-5.400-5-5.300 5-5.400-5-5.300 5z"/><path class="c" d="M12 28h32v4H12zM12 38h32v4H12z"/><rect class="a" x="10" y="8" width="44" height="15" rx="7.500"/><circle class="c" cx="46.500" cy="15.500" r="4"/>',
@@ -15,5 +15,4 @@ const ART = {
   sport: '<path class="c" d="M18 28h28v8H18z"/><rect class="a" x="12" y="13" width="11" height="38" rx="3.500"/><rect class="a" x="41" y="13" width="11" height="38" rx="3.500"/><rect class="b" x="3" y="21" width="8" height="22" rx="3"/><rect class="b" x="53" y="21" width="8" height="22" rx="3"/>',
   pack: '<path class="a" d="M8 26l24 8v25L8 50z"/><path class="b" d="M56 26l-24 8v25l24-9z"/><path class="c" d="M8 26L2 16l24-9 6 8zM56 26l6-10-24-9-6 8z"/><path class="b" d="M8 26l24-11v19z"/><path class="a" d="M56 26L32 15v19z"/>',
 };
-const GLAZE = { fashion: 'cobalt', textile: 'pale', food: 'turq', beauty: 'tomato', electronics: 'pale', appliance: 'cobalt', kitchen: 'pale', furniture: 'tomato', build: 'pale', machine: 'cobalt', auto: 'pale', kids: 'turq', sport: 'cobalt', pack: 'tomato' };
 const art = c => `<svg class="art" viewBox="0 0 64 64" aria-hidden="true">${ART[c]}</svg>`;
