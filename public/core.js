@@ -1,9 +1,32 @@
 // قواعد المنصة: من يحق له ماذا، وكيف يسير التفاوض. يستخدمها الخادم ونسخة التجربة معًا.
 // No I/O here. save(kind, row) is called after every change so the host can store it.
 (function (root) {
-  const TYPES = ['dress', 'set', 'tee', 'pants', 'pj', 'baby', 'jacket', 'knit', 'shoes', 'other'];
+  // Sections and the kinds of goods in each. A listing stores the kind only; saved kinds must never be renamed
+  const CATS = {
+    fashion: ['women', 'men', 'dress', 'set', 'tee', 'pants', 'pj', 'baby', 'jacket', 'knit', 'shoes', 'bag', 'acc', 'other'],
+    textile: ['cloth', 'bedding', 'towel', 'curtain', 'carpet', 'yarn', 'textileX'],
+    food: ['oil', 'sweets', 'nuts', 'grain', 'canned', 'spice', 'drink', 'dairy', 'foodX'],
+    beauty: ['skin', 'hair', 'perfume', 'soap', 'makeup', 'beautyX'],
+    electronics: ['mobile', 'audio', 'computer', 'camera', 'light', 'electronicsX'],
+    appliance: ['cooling', 'washing', 'cooking', 'small', 'vacuum', 'air', 'applianceX'],
+    kitchen: ['cookware', 'table', 'storage', 'cleaning', 'kitchenX'],
+    furniture: ['sofa', 'bedroom', 'office', 'outdoor', 'decor', 'furnitureX'],
+    build: ['tile', 'marble', 'sanitary', 'door', 'paint', 'cable', 'buildX'],
+    machine: ['foodline', 'packline', 'textline', 'metal', 'farm', 'machineX'],
+    auto: ['part', 'filter', 'tire', 'carcare', 'autoX'],
+    kids: ['toy', 'stroller', 'feeding', 'school', 'kidsX'],
+    sport: ['gym', 'camp', 'ball', 'sportX'],
+    pack: ['box', 'sack', 'cup', 'shop', 'packX'],
+  };
+  const TYPES = Object.values(CATS).flat(), CAT_OF = Object.fromEntries(Object.entries(CATS).flatMap(([c, a]) => a.map(t => [t, c])));
+  const UNITS = ['pc', 'set', 'pair', 'box', 'kg', 'ton', 'l', 'm', 'm2', 'roll', 'pallet'];
+  const INCO = ['EXW', 'FOB', 'CIF', 'DDP'];   // what the price covers (Incoterms)
+  const CERTS = ['saber', 'sfda', 'halal', 'cst', 'ce', 'iso', 'oeko', 'lab'];
+  const POWER = ['60', 'both', '50', '380', 'dc'];
+  // Which extra facts a section asks for
+  const ASKS = { fabric: ['fashion', 'textile'], ages: ['fashion'], shelf: ['food', 'beauty'], power: ['electronics', 'appliance', 'machine'], warranty: ['electronics', 'appliance', 'machine', 'furniture', 'auto', 'sport'] };
   const FABRICS = ['cotton', 'denim', 'fleece', 'viscose', 'polyester', 'linen', 'knit', 'blend'];
-  const AGES = ['0-2', '2-6', '6-12', '12-16'];
+  const AGES = ['0-2', '2-6', '6-12', '12-16', 'adult'];
   const PHRASES = ['sample', 'shipping', 'mix', 'cert', 'label', 'yes', 'no', 'soon', 'last'];
   const fail = (code, extra) => { const e = new Error(code); e.code = code; Object.assign(e, extra); throw e; };
   const str = (v, max, need) => { v = typeof v === 'string' ? v.trim() : ''; if (need && !v) fail('required'); if (v.length > max) fail('long'); return v; };
@@ -37,6 +60,8 @@
   const phoneNo = v => { v = west(str(v, 60)).replace(/[\s()\-\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/^00/, '+'); return /^\+[1-9]\d{7,14}$/.test(v) ? v : fail('phone'); };
   const plain = (v, max, need, names) => { v = str(v, max, need); return mask(v, names).hid ? fail('contact') : v; };
   const free = (v, max, need, names) => { const m = mask(str(v, max, need), names); return m.hid ? { text: m.text, hid: true } : { text: m.text }; };
+  // The six digits that are the same in every country. Longer codes are refused: ten digits could be a phone number
+  const hsCode = v => { v = west(str(v, 12)).replace(/[.\s]/g, ''); return !v ? '' : /^(0[1-9]|[1-9]\d)\d{4}$/.test(v) ? v : fail('hs'); };
   const iban = v => { v = String(v || '').replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('SA') && v.length !== 24) || (v.startsWith('TR') && v.length !== 26)) fail('iban'); let r = 0; for (const c of v.slice(4) + v.slice(0, 4)) for (const d of String(parseInt(c, 36))) r = (r * 10 + +d) % 97; return r === 1 ? v : fail('iban'); };
 
   function Core({ rows = {}, save = () => {}, now = Date.now, newId, photoOk = () => true, notify = () => {} }) {
@@ -81,10 +106,12 @@
       /* everyone */
       site: () => db.setting.get('site') || null,
       setMe(u, a) { active(u); if (a.phone !== undefined) u.phone = phoneNo(a.phone); if (a.lang !== undefined) u.lang = pick(a.lang, ['ar', 'tr']); if (a.mail !== undefined) u.mail = a.mail === true; return put('user', u); },
-      market(u, { type = '', age = '', q = '', sort = 'new' } = {}) {
+      cats: () => { const n = {}; for (const l of db.listing.values()) if (live(l)) n[CAT_OF[l.type]] = (n[CAT_OF[l.type]] || 0) + 1; return n; },
+      // kinds: goods whose section or kind, in either language, matches the search words. The page knows those names
+      market(u, { cat = '', type = '', age = '', q = '', kinds = [], sort = 'new' } = {}) {
         const words = String(q).slice(0, 80).toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
-        const out = [...db.listing.values()].filter(l => live(l) && (!type || l.type === type) && (!age || l.ages.includes(age)))
-          .map(l => seeListing(u, l)).filter(l => { const s = [l.model, l.text, l.supplier.company, l.supplier.no, l.supplier.city, l.sizes].join(' ').toLocaleLowerCase('tr'); return words.every(w => s.includes(w)); });
+        const out = [...db.listing.values()].filter(l => live(l) && (!cat || CAT_OF[l.type] === cat) && (!type || l.type === type) && (!age || l.ages.includes(age)))
+          .map(l => seeListing(u, l)).filter(l => { const s = [l.model, l.text, l.supplier.company, l.supplier.no, l.supplier.city, l.sizes].join(' ').toLocaleLowerCase('tr'); return words.every(w => s.includes(w)) || Array.isArray(kinds) && kinds.includes(l.type); });
         const rank = s => ((s.avg || 0) * s.n + 7) / (s.n + 2); // one perfect rating must not beat many good ones
         out.sort(sort === 'low' ? (a, b) => a.price - b.price : sort === 'min' ? (a, b) => a.min - b.min : sort === 'top' ? (a, b) => rank(b.score) - rank(a.score) || b.created - a.created : (a, b) => b.created - a.created);
         return out.slice(0, 200);
@@ -103,10 +130,13 @@
         need(u, 'supplier');
         const old = a.id ? get('listing', a.id) : null; if (old && old.sup !== u.id) fail('missing');
         if (!old && [...db.listing.values()].filter(l => l.sup === u.id).length >= 500) fail('long');
-        const ages = Array.isArray(a.ages) ? AGES.filter(x => a.ages.includes(x)) : []; if (!ages.length) fail('ages');
+        const type = pick(a.type, TYPES), asks = k => ASKS[k].includes(CAT_OF[type]);
+        const ages = asks('ages') && Array.isArray(a.ages) ? AGES.filter(x => a.ages.includes(x)) : []; if (asks('ages') && !ages.length) fail('ages');
         const photos = Array.isArray(a.photos) ? a.photos.slice(0, 6) : []; if (!photos.length) fail('photo');
         if (!photos.every(p => typeof p === 'string' && ((old && old.photos.includes(p)) || photoOk(u, p)))) fail('photo');
-        const l = { id: old?.id || newId(), sup: u.id, type: pick(a.type, TYPES), model: plain(a.model, 80, true, [u.company]), hid: false, ...free(a.text, 1500, false, [u.company]), gsm: opt(a.gsm, 30, 2000, true), sample: opt(a.sample, 0, 10000), fabric: pick(a.fabric, FABRICS), ages, sizes: /\d{7}/.test(west(str(a.sizes, 80, true))) ? fail('contact') : plain(a.sizes, 80, true),
+        const l = { id: old?.id || newId(), sup: u.id, type, model: plain(a.model, 80, true, [u.company]), hid: false, ...free(a.text, 1500, false, [u.company]), gsm: asks('fabric') ? opt(a.gsm, 30, 2000, true) : null, sample: opt(a.sample, 0, 10000), fabric: asks('fabric') ? pick(a.fabric, FABRICS) : null, ages,
+          unit: pick(a.unit || 'pc', UNITS), inco: a.inco ? pick(a.inco, INCO) : null, certs: Array.isArray(a.certs) ? CERTS.filter(x => a.certs.includes(x)) : [], hs: hsCode(a.hs),
+          shelf: asks('shelf') ? opt(a.shelf, 1, 120, true) : null, power: asks('power') && a.power ? pick(a.power, POWER) : null, warranty: asks('warranty') ? opt(a.warranty, 0, 240, true) : null, sizes: /\d{7}/.test(west(str(a.sizes, 80, true))) ? fail('contact') : plain(a.sizes, 80, true),
           price: num(a.price, .01, 100000), min: num(a.min, 1, 1000000, true), days: num(a.days, 1, 365, true), photos, active: old ? old.active : true, hidden: old ? old.hidden : false, created: old?.created || now() };
         return put('listing', l);
       },
@@ -117,7 +147,7 @@
         need(u, 'buyer'); const l = get('listing', a.listing); if (!live(l)) fail('missing');
         const dup = [...db.talk.values()].find(t => t.listing === l.id && t.buyer === u.id && t.status === 'open'); if (dup) fail('exists', { id: dup.id });
         const e = terms({ days: l.days, ...a }, [u.company, db.user.get(l.sup).company]);
-        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: { type: l.type, model: l.model, price: l.price, min: l.min, days: l.days, photo: l.photos[0] } };
+        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: { type: l.type, unit: l.unit || 'pc', inco: l.inco || null, model: l.model, price: l.price, min: l.min, days: l.days, photo: l.photos[0] } };
         push(t, 'buyer', e); notify('turn', t.sup, t.id); return seeTalk(u, t, true);
       },
       talks: u => { active(u); return [...db.talk.values()].filter(t => t.buyer === u.id || t.sup === u.id).sort((a, b) => b.updated - a.updated).map(t => seeTalk(u, t)); },
@@ -168,6 +198,6 @@
       addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true), name: str(a.name, 80, true), phone: phoneNo(a.phone), reg: str(a.reg, 40), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
     };
   }
-  const out = { Core, RATE, mask, TYPES, FABRICS, AGES, PHRASES };
+  const out = { Core, RATE, mask, CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, TYPES, FABRICS, AGES, PHRASES };
   if (typeof module === 'object' && module.exports) module.exports = out; else root.Platform = out;
 })(globalThis);

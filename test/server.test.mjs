@@ -107,6 +107,16 @@ test('people can change their own phone number', async () => {
   assert.equal((await anon('setMe', { phone: old })).error, 'login');
 });
 test('goods can state fabric weight and sample price', async () => { const l = { ...(await sup('mine'))[0], gsm: '180', sample: '0' }; const r = await sup('saveListing', l); assert.deepEqual([r.gsm, r.sample], [180, 0]); assert.equal((await sup('saveListing', { ...l, gsm: 'x' })).error, 'number'); assert.equal((await sup('saveListing', { ...l, model: 'Sirin Tekstil 5' })).error, 'contact'); });
+test('goods of every section: own facts, units and trade terms', async () => {
+  const old = (await sup('mine'))[0], base = { sizes: '12 x 1 L', price: 58, min: 100, days: 14, photos: old.photos, model: 'Ege' };
+  const oil = await sup('saveListing', { ...base, type: 'oil', unit: 'box', inco: 'FOB', certs: ['halal', 'nope'], hs: '1509.20', shelf: '18', power: '60', fabric: 'cotton', ages: ['2-6'] });
+  assert.deepEqual([oil.unit, oil.inco, oil.certs, oil.hs, oil.shelf, oil.power, oil.fabric, oil.ages], ['box', 'FOB', ['halal'], '150920', 18, null, null, []]);
+  for (const [k, v, e] of [['unit', 'x', 'choice'], ['inco', 'x', 'choice'], ['type', 'x', 'choice'], ['hs', '0555555501', 'hs'], ['hs', '555', 'hs'], ['shelf', '999', 'number']]) assert.equal((await sup('saveListing', { ...base, type: 'oil', [k]: v })).error, e, k + ' ' + v);
+  assert.equal((await sup('saveListing', { ...base, type: 'dress', fabric: 'cotton' })).error, 'ages'); assert.equal((await sup('saveListing', { ...base, type: 'cloth' })).error, 'choice');
+  assert.deepEqual((await anon('market', { cat: 'food' })).map(l => l.id), [oil.id]); assert.ok((await anon('market', { q: 'zeytin', kinds: ['oil'] })).some(l => l.id === oil.id)); assert.equal((await anon('cats')).food, 1);
+  const w = client(); await w('register', { ...P, role: 'buyer', email: 'food@x.co', company: 'Food', phone: '+966551234577' });
+  const t = await w('open', { listing: oil.id, price: 50, qty: 100, days: 14 }); assert.deepEqual([t.snap?.unit, t.snap?.inco], ['box', 'FOB'], JSON.stringify(t).slice(0, 300));
+});
 test('contact details are hidden, trade numbers are not', async () => {
   const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');
   for (const x of ['0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);
