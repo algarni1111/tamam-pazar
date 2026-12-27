@@ -24,7 +24,7 @@ fieldset{border:0;margin:0;padding:0}.checks{display:flex;flex-wrap:wrap;gap:8px
 #bar button{min-height:44px;padding:0 14px;border-radius:8px;font-weight:600}#bar [aria-pressed=true]{background:var(--ink);color:var(--bg)}#bar .end{margin-inline-start:auto;text-decoration:underline;font-weight:400}
 [hidden]{display:none!important}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:10px max(16px,calc((100vw - 1240px)/2 + 3vw));border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:4;background:var(--bg)}
-.logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:19px;text-decoration:none}.logo svg{width:30px;flex:none}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:19px;text-decoration:none}.logo svg{width:36px;flex:none}
 nav{display:flex;gap:2px;flex-wrap:wrap}nav a{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;text-decoration:none;border-radius:8px;font-weight:500}nav a:hover{background:var(--soft)}nav [aria-current]{color:var(--buy);box-shadow:inset 0 -3px;border-radius:0}
 nav b,.pill{background:var(--bad);color:var(--bg);border-radius:9px;padding:0 7px;font-size:13px;line-height:20px}
 .side{display:flex;gap:8px;align-items:center;margin-inline-start:auto}.side select{width:auto;min-height:44px}
