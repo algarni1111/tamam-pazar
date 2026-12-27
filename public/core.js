@@ -1,0 +1,171 @@
+// قواعد المنصة: من يحق له ماذا، وكيف يسير التفاوض. يستخدمها الخادم ونسخة التجربة معًا.
+// No I/O here. save(kind, row) is called after every change so the host can store it.
+(function (root) {
+  const TYPES = ['dress', 'set', 'tee', 'pants', 'pj', 'baby', 'jacket', 'knit', 'shoes', 'other'];
+  const FABRICS = ['cotton', 'denim', 'fleece', 'viscose', 'polyester', 'linen', 'knit', 'blend'];
+  const AGES = ['0-2', '2-6', '6-12', '12-16'];
+  const PHRASES = ['sample', 'shipping', 'mix', 'cert', 'label', 'yes', 'no', 'soon', 'last'];
+  const fail = (code, extra) => { const e = new Error(code); e.code = code; Object.assign(e, extra); throw e; };
+  const str = (v, max, need) => { v = typeof v === 'string' ? v.trim() : ''; if (need && !v) fail('required'); if (v.length > max) fail('long'); return v; };
+  const num = (v, lo, hi, int) => { v = typeof v === 'string' && v.trim() ? Number(v) : v; if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi || (int && !Number.isInteger(v))) fail('number'); return int ? v : Math.round(v * 100) / 100; };
+  const opt = (v, ...r) => v === undefined || v === null || String(v).trim() === '' ? null : num(v, ...r);
+  const pick = (v, list) => list.includes(v) ? v : fail('choice');
+
+  const RATE = .03;   // the platform's commission, paid by the supplier
+
+  /* Phone numbers, emails, links and handles inside free text become ••• */
+  const west = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const phone = (g, plus) => { const d = g.join(''); if (d.length < 8 || d.length > 15) return false;
+    return g.some(x => x.length >= 8) || plus || /^(00)?(966|90)5\d{8,9}$/.test(d) || /^05\d{8,9}$/.test(d) || /^0[1-4]\d{8,9}$/.test(d) && g.some(x => x.length > 2) ||
+      /^5\d{8,9}$/.test(d) && !g.every(x => x.endsWith('0')) && /^(3322|334|333|234|37|36|27)$/.test(g.map(x => x.length).join('')); };
+  // names: business names that must not appear before the commission is paid
+  const nameRe = n => new RegExp([...n].map(c => /[iıİI]/.test(c) ? '[iıİI]' : /\s/.test(c) ? '\\s+' : c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&')).join('').replace(/(\\s\+)+/g, '\\s+'), 'giu');
+  function mask(text, names = []) {
+    const cut = []; const s = west(text); let m;
+    for (const n of names) if (n.length >= 4) for (const x of s.matchAll(nameRe(west(n)))) cut.push([x.index, x.index + x[0].length]);
+    for (const re of [/[^\s@]+@[^\s@]+\.[^\s@]+/g, /@[\w.]{3,}/g, /(?:https?:\/\/|www\.)\S+/gi, /\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|sa|tr|me|co|io|shop|store|biz|info)\b(?:\/\S*)?/gi]) while (m = re.exec(s)) cut.push([m.index, re.lastIndex]);
+    const run = /\+?\d(?:[\d\s().,_*\/\-]*\d)?/g;
+    while (m = run.exec(s)) {
+      const g = [...m[0].matchAll(/\d+/g)].map(x => ({ d: x[0], a: m.index + x.index, z: m.index + x.index + x[0].length }));
+      // Look for a number anywhere in the run, longest first
+      for (let i = 0; i < g.length; i++) for (let j = Math.min(g.length, i + 15); j > i; j--) if (phone(g.slice(i, j).map(x => x.d), s[g[i].a - 1] === '+')) { cut.push([g[i].a - (s[g[i].a - 1] === '+' ? 1 : 0), g[j - 1].z]); i = j - 1; break; }
+    }
+    let out = '', at = 0; for (const [a, z] of cut.sort((x, y) => x[0] - y[0])) { if (z <= at) continue; if (a >= at) out += text.slice(at, a) + '•••'; at = z; }
+    return { text: out + text.slice(at), hid: cut.length > 0 };
+  }
+  const plain = (v, max, need, names) => { v = str(v, max, need); return mask(v, names).hid ? fail('contact') : v; };
+  const free = (v, max, need, names) => { const m = mask(str(v, max, need), names); return m.hid ? { text: m.text, hid: true } : { text: m.text }; };
+  const iban = v => { v = String(v || '').replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('SA') && v.length !== 24) || (v.startsWith('TR') && v.length !== 26)) fail('iban'); let r = 0; for (const c of v.slice(4) + v.slice(0, 4)) for (const d of String(parseInt(c, 36))) r = (r * 10 + +d) % 97; return r === 1 ? v : fail('iban'); };
+
+  function Core({ rows = {}, save = () => {}, now = Date.now, newId, photoOk = () => true, notify = () => {} }) {
+    const db = { user: new Map(), listing: new Map(), talk: new Map(), setting: new Map(), review: new Map() };
+    for (const k in db) for (const r of rows[k] || []) db[k].set(r.id, r);
+    const put = (k, r) => { db[k].set(r.id, r); save(k, r); return r; };
+    const get = (k, id) => db[k].get(typeof id === 'string' ? id : '') || fail('missing');
+    const live = l => l.active && !l.hidden && db.user.get(l.sup)?.status === 'ok';
+    // Everyone has a fixed public number. The business name shows only to the operator and to people who completed a deal together
+    const nextNo = () => Math.max(100, ...[...db.user.values()].map(u => u.no || 0)) + 1;
+    for (const x of [...db.user.values()].sort((a, b) => a.created - b.created)) if (!x.no && x.role !== 'admin') { x.no = nextNo(); put('user', x); }
+    const paid = t => t.status === 'deal' && (!t.fee || t.fee.paid);
+    const knows = (u, x) => !!u && (u.role === 'admin' || u.id === x.id || [...db.talk.values()].some(t => paid(t) && ((t.buyer === u.id && t.sup === x.id) || (t.sup === u.id && t.buyer === x.id))));
+    const who = (u, x) => ({ no: x.no, role: x.role, city: x.city, ...(knows(u, x) && { company: x.company }) });
+    const score = f => { const a = [...db.review.values()].filter(r => !r.hidden && f(r)), n = a.length, avg = k => Math.round(a.reduce((s, r) => s + r[k], 0) / n * 10) / 10; return n ? { n, q: avg('q'), m: avg('m'), d: avg('d'), avg: Math.round(a.reduce((s, r) => s + (r.q + r.m + r.d) / 3, 0) / n * 10) / 10 } : { n: 0 }; };
+    const record = x => ({ ...score(r => r.sup === x.id), deals: [...db.talk.values()].filter(t => t.sup === x.id && paid(t)).length, since: x.created });
+    const names = t => [db.user.get(t.buyer).company, db.user.get(t.sup).company];
+    const last = t => t.ev.reduce((a, e, i) => e.k === 'offer' ? i : a, -1);
+
+    const seeListing = (u, l) => { const { sup, ...rest } = l, x = db.user.get(sup); return { ...rest, mine: u?.id === sup, supplier: who(u, x), score: score(r => r.listing === l.id) }; };
+    const side = (u, t) => u.id === t.buyer ? 'buyer' : u.id === t.sup ? 'sup' : fail('missing');
+    const unread = (u, t) => { const s = side(u, t); return t.ev.slice(t.seen[s]).filter(e => e.by !== s).length; };
+    const seeTalk = (u, t, full) => {
+      const me = side(u, t), other = db.user.get(me === 'buyer' ? t.sup : t.buyer), i = last(t);
+      const out = { id: t.id, listing: t.listing, snap: t.snap, status: t.status, updated: t.updated, me, other: who(u, other), unread: unread(u, t), n: t.ev.length, offer: { ...t.ev[i], i } };
+      if (full) { out.ev = t.ev; out.record = me === 'buyer' ? record(other) : null; out.review = db.review.get(t.id) || null; out.canReview = me === 'buyer' && paid(t); }
+      // Contact details open to both sides only once they agree
+      // and the operator has received the commission
+      if (t.status === 'deal' && t.fee?.paid && !other.erased) out.contact = { company: other.company, name: other.name, phone: other.phone };
+      if (t.fee) out.fee = me === 'sup' ? { ...t.fee, bank: db.setting.get('bank') || null } : { paid: t.fee.paid };
+      return out;
+    };
+    const active = u => { if (!u) fail('login'); if (u.status === 'blocked') fail('blocked'); return u; };
+    const need = (u, role) => { active(u); if (u.role !== role) fail('role'); return u; };
+    const openTalk = (u, id) => { active(u); const t = get('talk', id), me = side(u, t); if (t.status !== 'open') fail('closed'); if (t.ev.length >= 500) fail('long'); return [t, me]; };
+    const push = (t, me, e) => { t.ev.push({ by: me, at: now(), ...e }); t.seen[me] = t.ev.length; t.updated = now(); return put('talk', t); };
+    const terms = (a, names) => ({ k: 'offer', price: num(a.price, .01, 100000), qty: num(a.qty, 1, 10000000, true), days: num(a.days, 1, 365, true), ...free(a.text, 1000, false, names) });
+
+    const across = (t, me) => me === 'buyer' ? t.sup : t.buyer, admins = () => [...db.user.values()].filter(x => x.role === 'admin');
+
+    const api = {
+      /* everyone */
+      site: () => db.setting.get('site') || null,
+      setMe(u, a) { active(u); if (a.lang !== undefined) u.lang = pick(a.lang, ['ar', 'tr']); if (a.mail !== undefined) u.mail = a.mail === true; return put('user', u); },
+      market(u, { type = '', age = '', q = '', sort = 'new' } = {}) {
+        const words = String(q).slice(0, 80).toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
+        const out = [...db.listing.values()].filter(l => live(l) && (!type || l.type === type) && (!age || l.ages.includes(age)))
+          .map(l => seeListing(u, l)).filter(l => { const s = [l.model, l.text, l.supplier.company, l.supplier.no, l.supplier.city, l.sizes].join(' ').toLocaleLowerCase('tr'); return words.every(w => s.includes(w)); });
+        const rank = s => ((s.avg || 0) * s.n + 7) / (s.n + 2); // one perfect rating must not beat many good ones
+        out.sort(sort === 'low' ? (a, b) => a.price - b.price : sort === 'min' ? (a, b) => a.min - b.min : sort === 'top' ? (a, b) => rank(b.score) - rank(a.score) || b.created - a.created : (a, b) => b.created - a.created);
+        return out.slice(0, 200);
+      },
+      listing(u, { id }) {
+        const l = get('listing', id); if (!live(l) && u?.id !== l.sup && u?.role !== 'admin') fail('missing');
+        const t = u && [...db.talk.values()].find(t => t.listing === id && t.buyer === u.id && t.status === 'open');
+        const reviews = [...db.review.values()].filter(r => r.listing === id && !r.hidden).sort((a, b) => b.at - a.at).slice(0, 20).map(r => ({ q: r.q, m: r.m, d: r.d, text: r.text, hid: r.hid, at: r.at, qty: r.qty, city: db.user.get(r.buyer).city }));
+        return { ...seeListing(u, l), talk: t?.id || null, reviews, record: record(db.user.get(l.sup)) };
+      },
+      me: u => u ? { ...u, unread: u.role === 'admin' ? 0 : [...db.talk.values()].filter(t => (t.buyer === u.id || t.sup === u.id) && unread(u, t)).length } : null,
+
+      /* supplier */
+      mine: u => { need(u, 'supplier'); return [...db.listing.values()].filter(l => l.sup === u.id).map(l => ({ ...l, talks: [...db.talk.values()].filter(t => t.listing === l.id && t.status === 'open').length })).sort((a, b) => b.created - a.created); },
+      saveListing(u, a) {
+        need(u, 'supplier');
+        const old = a.id ? get('listing', a.id) : null; if (old && old.sup !== u.id) fail('missing');
+        if (!old && [...db.listing.values()].filter(l => l.sup === u.id).length >= 500) fail('long');
+        const ages = Array.isArray(a.ages) ? AGES.filter(x => a.ages.includes(x)) : []; if (!ages.length) fail('ages');
+        const photos = Array.isArray(a.photos) ? a.photos.slice(0, 6) : []; if (!photos.length) fail('photo');
+        if (!photos.every(p => typeof p === 'string' && ((old && old.photos.includes(p)) || photoOk(u, p)))) fail('photo');
+        const l = { id: old?.id || newId(), sup: u.id, type: pick(a.type, TYPES), model: plain(a.model, 80, true, [u.company]), hid: false, ...free(a.text, 1500, false, [u.company]), gsm: opt(a.gsm, 30, 2000, true), sample: opt(a.sample, 0, 10000), fabric: pick(a.fabric, FABRICS), ages, sizes: /\d{7}/.test(west(str(a.sizes, 80, true))) ? fail('contact') : plain(a.sizes, 80, true),
+          price: num(a.price, .01, 100000), min: num(a.min, 1, 1000000, true), days: num(a.days, 1, 365, true), photos, active: old ? old.active : true, hidden: old ? old.hidden : false, created: old?.created || now() };
+        return put('listing', l);
+      },
+      setListing(u, { id, active: on }) { need(u, 'supplier'); const l = get('listing', id); if (l.sup !== u.id) fail('missing'); l.active = !!on; return put('listing', l); },
+
+      /* negotiation */
+      open(u, a) {
+        need(u, 'buyer'); const l = get('listing', a.listing); if (!live(l)) fail('missing');
+        const dup = [...db.talk.values()].find(t => t.listing === l.id && t.buyer === u.id && t.status === 'open'); if (dup) fail('exists', { id: dup.id });
+        const e = terms({ days: l.days, ...a }, [u.company, db.user.get(l.sup).company]);
+        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: { type: l.type, model: l.model, price: l.price, min: l.min, days: l.days, photo: l.photos[0] } };
+        push(t, 'buyer', e); notify('turn', t.sup, t.id); return seeTalk(u, t, true);
+      },
+      talks: u => { active(u); return [...db.talk.values()].filter(t => t.buyer === u.id || t.sup === u.id).sort((a, b) => b.updated - a.updated).map(t => seeTalk(u, t)); },
+      talk(u, { id, seen }) { active(u); const t = get('talk', id), me = side(u, t); if (seen && t.seen[me] < t.ev.length) { t.seen[me] = t.ev.length; save('talk', t); } return seeTalk(u, t, true); },
+      offer(u, a) { const [t, me] = openTalk(u, a.id); push(t, me, terms(a, names(t))); notify('turn', across(t, me), t.id); return seeTalk(u, t, true); },
+      say(u, a) { const [t, me] = openTalk(u, a.id); push(t, me, a.phrase ? { k: 'phrase', p: pick(a.phrase, PHRASES) } : { k: 'say', ...free(a.text, 1000, true, names(t)) }); notify('turn', across(t, me), t.id); return seeTalk(u, t, true); },
+      // i is the offer the person was looking at: if a newer one arrived, nothing is accepted
+      accept(u, { id, i }) { const [t, me] = openTalk(u, id), n = last(t); if (i !== n) fail('changed'); if (t.ev[n].by === me) fail('own'); push(t, me, { k: 'accept', i: n }); t.status = 'deal'; t.fee = { rate: RATE, amount: Math.max(.01, Math.round(t.ev[n].price * t.ev[n].qty * RATE * 100) / 100), paid: false }; put('talk', t); notify('pay', t.sup, t.id); if (me === 'sup') notify('deal', t.buyer, t.id); admins().forEach(x => notify('adminDeal', x.id, t.id)); return seeTalk(u, t, true); },
+      decline(u, { id }) { const [t, me] = openTalk(u, id); push(t, me, { k: 'decline' }); t.status = 'closed'; put('talk', t); notify('closed', across(t, me), t.id); return seeTalk(u, t, true); },
+
+      // Only a buyer who completed the deal rates it, once per deal; sending again corrects it
+      review(u, a) {
+        need(u, 'buyer'); const t = get('talk', a.id); if (t.buyer !== u.id || !paid(t)) fail('missing');
+        const old = db.review.get(t.id), r = put('review', { id: t.id, listing: t.listing, sup: t.sup, buyer: u.id, model: t.snap.model, type: t.snap.type, qty: t.ev[last(t)].qty, q: num(a.q, 1, 5, true), m: num(a.m, 1, 5, true), d: num(a.d, 1, 5, true), hid: false, ...free(a.text, 600, false, names(t)), hidden: old?.hidden || false, at: now() });
+        if (!old) { push(t, 'buyer', { k: 'review' }); notify('review', t.sup, t.id); } return r;
+      },
+
+      /* operator: sees people, listings and the terms of deals, never the conversations */
+      overview(u) {
+        need(u, 'admin'); const talks = [...db.talk.values()];
+        return { users: [...db.user.values()].filter(x => x.role !== 'admin' && !x.erased).sort((a, b) => b.created - a.created).map(x => ({ ...x, listings: [...db.listing.values()].filter(l => l.sup === x.id).length, talks: talks.filter(t => t.buyer === x.id || t.sup === x.id).length })),
+          listings: [...db.listing.values()].sort((a, b) => b.created - a.created).map(l => seeListing(u, l)), reviews: [...db.review.values()].sort((a, b) => b.at - a.at).slice(0, 100).map(r => ({ ...r, supplier: who(u, db.user.get(r.sup)), buyer: who(u, db.user.get(r.buyer)) })), open: talks.filter(t => t.status === 'open').length,
+          deals: talks.filter(t => t.status === 'deal').sort((a, b) => b.updated - a.updated).map(t => { const o = t.ev[last(t)]; return { id: t.id, snap: t.snap, at: t.updated, price: o.price, qty: o.qty, days: o.days, fee: t.fee || null, supplier: who(u, db.user.get(t.sup)), buyer: who(u, db.user.get(t.buyer)) }; }), bank: db.setting.get('bank') || null, site: db.setting.get('site') || null };
+      },
+      setUser(u, { id, status }) { need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing'); const first = x.status === 'pending' && status === 'ok'; x.status = pick(status, ['ok', 'blocked']); put('user', x); if (first) notify('approved', x.id); return x; },
+      // The person asked for deletion: identity and words go, the figures of deals stay for the accounts. Cannot be undone
+      erase(u, { id }) {
+        need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing');
+        const mineT = [...db.talk.values()].filter(t => t.buyer === id || t.sup === id); if (mineT.some(t => t.sup === id && t.status === 'deal' && t.fee && !t.fee.paid)) fail('owes');
+        for (const t of mineT) { const me = t.buyer === id ? 'buyer' : 'sup'; t.ev.forEach(e => { if (e.by === me && 'text' in e) e.text = ''; }); if (t.status === 'open') { push(t, me, { k: 'decline' }); t.status = 'closed'; notify('closed', across(t, me), t.id); } put('talk', t); }
+        for (const r of db.review.values()) if (r.buyer === id) { r.text = ''; put('review', r); }
+        const kept = new Set([...db.talk.values()].map(t => t.snap.photo)), photos = [];
+        for (const l of db.listing.values()) if (l.sup === id) { photos.push(...l.photos.filter(p => !kept.has(p))); Object.assign(l, { active: false, hidden: true, text: '', photos: l.photos.slice(0, 1) }); put('listing', l); }
+        Object.assign(x, { company: '', name: '', phone: '', reg: '', status: 'blocked', erased: true }); put('user', x); return { photos };
+      },
+      setSite(u, a) { need(u, 'admin'); return put('setting', { id: 'site', name: str(a.name, 120, true), reg: str(a.reg, 60, true), city: str(a.city, 120, true), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(a.email, 120)) ? a.email.trim() : fail('email'), phone: str(a.phone, 30) }); },
+      // The operator saw the transfer arrive: both sides get each other's contact details
+      feePaid(u, { id }) { need(u, 'admin'); const t = get('talk', id); if (t.status !== 'deal' || !t.fee) fail('missing'); if (!t.fee.paid) { t.fee.paid = true; t.fee.at = now(); t.ev.push({ by: 'admin', at: now(), k: 'fee' }); t.updated = now(); put('talk', t); notify('contact', t.sup, t.id); notify('contact', t.buyer, t.id); } return true; },
+      setBank(u, a) { need(u, 'admin'); return put('setting', { id: 'bank', bank: str(a.bank, 80, true), holder: str(a.holder, 80, true), iban: iban(a.iban) }); },
+      hideReview(u, { id, hidden }) { need(u, 'admin'); const r = get('review', id); r.hidden = !!hidden; return put('review', r); },
+      hideListing(u, { id, hidden }) { need(u, 'admin'); const l = get('listing', id); l.hidden = !!hidden; return put('listing', l); },
+    };
+
+    return {
+      call: (userId, name, args) => { if (!Object.hasOwn(api, name)) fail('missing'); return structuredClone(api[name](userId ? db.user.get(userId) || null : null, args && typeof args === 'object' ? args : {})); },
+      user: id => db.user.get(id), talk: id => db.talk.get(id), waiting: () => [...db.user.values()].filter(x => x.status === 'pending').length,
+      // Suppliers wait for the operator's approval; buyers start at once
+      addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true), name: str(a.name, 80, true), phone: /^\+[1-9]\d{7,14}$/.test(String(a.phone || '').replace(/[\s()-]/g, '')) ? a.phone.replace(/[\s()-]/g, '') : fail('phone'), reg: str(a.reg, 40), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
+    };
+  }
+  const out = { Core, RATE, mask, TYPES, FABRICS, AGES, PHRASES };
+  if (typeof module === 'object' && module.exports) module.exports = out; else root.Platform = out;
+})(globalThis);

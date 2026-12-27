@@ -1,0 +1,116 @@
+// Run: node --test test/
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+// Stand-in for the Claude API: checks the request and gives fixed answers
+import http from 'node:http'; const seen = []; let mode = 'ok';
+const fake = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; b = JSON.parse(b); seen.push(b); const send = (s, j) => r.writeHead(s, { 'content-type': 'application/json' }).end(JSON.stringify(j));
+  if (mode === 'down') return send(400, { type: 'error', error: { type: 'invalid_request_error', message: 'x' } });
+  const last = b.messages.at(-1).content, out = b.output_config.format.schema.properties.items ? { items: JSON.parse(last).map(x => ({ i: x.i, text: 'ترجمة ' + (/250/.test(x.text) ? '25' : x.text.replace(/\D+/g, ' ')), same: false })) } : { reply: 'رد', goods: ['nope', JSON.parse(last.match(/<data>(.*)<\/data>/s)[1]).market[0]?.id], draft: 'نص', price: 8.255, qty: 120, days: 18 };
+  send(200, { id: 'm', type: 'message', role: 'assistant', model: b.model, content: [{ type: 'text', text: JSON.stringify(out) }], stop_reason: mode === 'refusal' ? 'refusal' : 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }); });
+await new Promise(r => fake.listen(0, r));
+// Stand-in for the mail service
+const mails = []; let mailStatus = 200; const post = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; mails.push({ ...JSON.parse(b), auth: q.headers.authorization, key: q.headers['idempotency-key'] }); r.writeHead(mailStatus, { 'content-type': 'application/json' }).end('{}'); }); await new Promise(r => post.listen(0, r));
+const got = async (to, re, has = '') => { for (let i = 0; i < 100; i++) { const m = mails.find(m => m.to[0] === to && re.test(m.subject) && m.text.includes(has)); if (m) return m; await new Promise(r => setTimeout(r, 20)); } throw new Error('no mail to ' + to + ' ' + re + '\n' + mails.map(m => m.to + ' ' + m.subject).join('\n')); };
+Object.assign(process.env, { RESEND_API_KEY: 'k', MAIL_FROM: 'Tamam Pazar <a@x.co>', SITE_URL: 'https://site.test/', MAIL_URL: 'http://localhost:' + post.address().port, MAIL_DELAY: '0.1', MAIL_TICK: '20' });
+Object.assign(process.env, { ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:' + fake.address().port, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'pf-')), PORT: '0', ADMIN_EMAIL: 'op@x.co', ADMIN_PASSWORD: 'operator-pass-1' });
+const { server } = await import('../server.mjs'); if (!server.listening) await new Promise(r => server.once('listening', r));
+const base = `http://localhost:${server.address().port}`;
+const client = () => { let c = ''; const f = async (n, a = {}, o) => { const r = await fetch(`${base}/api/${n}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: c }, body: JSON.stringify(a), ...o && { ...o, headers: { ...o.headers, cookie: c } } }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; const j = await r.json(); return r.ok ? j : { status: r.status, ...j }; }; return f; };
+const sup = client(), sup2 = client(), buy = client(), buy2 = client(), op = client(), anon = client();
+const P = { agree: true, password: 'long-enough-1', city: 'x', name: 'n' };
+const png = Buffer.from('89504e470d0a1a0a00000000', 'hex'); let L, photo, T;
+test.after(() => { server.close(); fake.close(); post.close(); });
+
+test('accounts', async () => {
+  assert.equal((await sup('register', { ...P, role: 'supplier', email: 's@x.co', company: 'Sirin Tekstil', phone: '+905551112233' })).status, 'pending');
+  await sup2('register', { ...P, role: 'supplier', email: 's2@x.co', company: 'S2', phone: '+905551112234' });
+  assert.equal((await buy('register', { ...P, role: 'buyer', email: 'b@x.co', company: 'B', phone: '+966551234567' })).status, 'ok');
+  await buy2('register', { ...P, role: 'buyer', email: 'b2@x.co', company: 'B2', phone: '+966551234568' });
+  assert.equal((await anon('register', { ...P, role: 'admin', email: 'z@x.co', company: 'Z', phone: '+966551234568' })).error, 'choice');
+  assert.equal((await anon('register', { ...P, role: 'buyer', email: 'B@x.co', company: 'Z', phone: '+966551234568' })).error, 'used');
+  assert.equal((await anon('login', { email: 'b@x.co', password: 'nope' })).error, 'wrong');
+  assert.equal((await op('login', { email: 'op@x.co', password: 'operator-pass-1' })).role, 'admin');
+});
+test('listings wait for approval, photos belong to their uploader', async () => {
+  const up = (c, b) => c('photo', {}, { headers: { 'content-type': 'image/png' }, body: b });
+  photo = (await up(sup, png)).id; assert.match(photo, /^[0-9a-f]{18}$/);
+  assert.equal((await up(sup, Buffer.from('<svg onload=x>'))).error, 'photo'); assert.equal((await up(buy, png)).error, 'role');
+  const l = { type: 'dress', model: 'Lale', fabric: 'cotton', ages: ['2-6'], sizes: '3-4-5', price: 9.5, min: 60, days: 20, photos: [photo] };
+  assert.equal((await sup2('saveListing', l)).error, 'photo'); assert.equal((await buy('saveListing', l)).error, 'role'); assert.equal((await sup('saveListing', { ...l, price: -1 })).error, 'number');
+  L = (await sup('saveListing', l)).id; assert.equal((await anon('market')).length, 0);
+  assert.equal((await sup('setUser', { id: 'x', status: 'ok' })).error, 'role');
+  const s = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil'); assert.equal(s.email, 's@x.co'); await op('setUser', { id: s.id, status: 'ok' });
+  const m = await anon('market'); assert.equal(m.length, 1); assert.ok(!JSON.stringify(m).includes('+90')); assert.equal(m[0].supplier.company, undefined); assert.equal(m[0].sup, undefined); assert.equal(m[0].supplier.no, 101); assert.equal((await op('market'))[0].supplier.company, 'Sirin Tekstil'); assert.equal((await anon('market', { q: 'tekstil' })).length, 0); assert.equal((await anon('market', { q: '101' })).length, 1); assert.equal((await sup2('saveListing', { ...l, id: L })).error, 'missing');
+});
+test('negotiation', async () => {
+  assert.equal((await anon('open', { listing: L, price: 7, qty: 100 })).error, 'login');
+  T = (await buy('open', { listing: L, price: 7.5, qty: 120 })).id; assert.equal((await buy('open', { listing: L, price: 7, qty: 1 })).error, 'exists');
+  assert.equal((await buy('accept', { id: T, i: 0 })).error, 'own');
+  for (const c of [buy2, sup2, op]) assert.equal((await c('talk', { id: T })).error, 'missing');
+  assert.equal((await sup('me')).unread, 1); let t = await sup('talk', { id: T, seen: true }); assert.equal(t.contact, undefined); assert.ok(!JSON.stringify(t).includes('+966')); assert.equal((await sup('me')).unread, 0);
+  await sup('offer', { id: T, price: 9, qty: 120, days: 18 }); await sup('offer', { id: T, price: 8.8, qty: 120, days: 18 });
+  const h0 = (await sup('say', { id: T, text: 'Biz ŞİRİN değil, sırın  TEKSTİL firmasıyız' })).ev.at(-1); assert.equal(h0.text, 'Biz ŞİRİN değil, ••• firmasıyız'); assert.equal((await buy('talk', { id: T })).other.company, undefined); assert.equal((await buy('review', { id: T, q: 5, m: 5, d: 5 })).error, 'missing');
+  const h1 = (await sup('say', { id: T, text: 'WhatsApp 0555 111 22 33' })).ev.at(-1); assert.deepEqual([h1.text, h1.hid], ['WhatsApp •••', true]);
+  assert.equal((await buy('accept', { id: T, i: 1 })).error, 'changed'); await buy('say', { id: T, phrase: 'sample' });
+  // translator: only the parties, only the other side's words, cached, wrong numbers flagged
+  await sup('say', { id: T, text: 'Kumaş %100 pamuk' }); await sup('say', { id: T, text: '250 adet <b>olur</b>' });
+  for (const c of [buy2, op, anon]) assert.ok((await c('translate', { talk: T, lang: 'ar' })).error); assert.equal(seen.length, 0);
+  const [m] = await Promise.all([buy('translate', { talk: T, lang: 'ar' }), buy('translate', { talk: T, lang: 'ar' })]); assert.equal(seen.length, 1); assert.deepEqual(Object.values(m).map(x => x.warn), [false, false, false, true]);
+  assert.deepEqual(await sup('translate', { talk: T, lang: 'tr' }), {}); assert.equal(seen.length, 1);
+  // assistant: sees what the person sees, unknown goods dropped, no phone numbers
+  const h = await buy('assist', { talk: T, lang: 'ar', text: 'اقترح', history: [{ role: 'assistant', text: 'x' }, { role: 'user', text: 'a' }, { role: 'assistant', text: 'b' }] });
+  assert.equal(h.goods.length, 1); assert.deepEqual(h.offer, { price: 8.26, qty: 120, days: 18 }); assert.ok(!JSON.stringify(seen).includes('+90')); assert.ok(!JSON.stringify(seen).includes('Tekstil')); assert.deepEqual(seen.at(-1).messages.map(x => x.role), ['user', 'assistant', 'user']); assert.ok(!seen.at(-1).messages.at(-1).content.includes('<b>'));
+  assert.equal((await buy2('assist', { talk: T, text: 'x' })).error, 'missing'); assert.equal((await anon('assist', { text: 'كيف؟' })).offer, null);
+  mode = 'refusal'; assert.equal((await buy('assist', { text: 'x' })).error, 'bot'); mode = 'down'; assert.equal((await buy('assist', { text: 'x' })).error, 'bot'); mode = 'ok';
+  t = await buy('accept', { id: T, i: 2 }); assert.equal(t.status, 'deal'); assert.equal(t.contact, undefined); assert.deepEqual(t.fee, { paid: false });
+  // commission: supplier sees the amount and the bank account, contacts open only when the operator confirms
+  assert.equal((await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7518' })).error, 'iban'); assert.equal((await sup('setBank', {})).error, 'role');
+  await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7519' }); let f = await sup('talk', { id: T }); assert.equal(f.fee.amount, 31.68); assert.equal(f.fee.bank.iban, 'SA0380000000608010167519'); assert.equal(f.contact, undefined);
+  assert.equal((await sup('feePaid', { id: T })).error, 'role'); assert.equal((await buy('feePaid', { id: T })).error, 'role'); assert.equal(await op('feePaid', { id: T }), true); await op('feePaid', { id: T });
+  t = await buy('talk', { id: T }); assert.equal(t.ev.filter(e => e.k === 'fee').length, 1); assert.equal(t.contact.phone, '+905551112233'); assert.equal((await sup('talk', { id: T })).contact.phone, '+966551234567'); assert.equal(t.contact.company, 'Sirin Tekstil'); assert.equal((await buy('market'))[0].supplier.company, 'Sirin Tekstil'); assert.equal((await buy2('market'))[0].supplier.company, undefined);
+  // ratings: only the buyer of a completed deal, one per deal, operator can hide
+  for (const c of [buy2, sup, op, anon]) assert.ok((await c('review', { id: T, q: 5, m: 5, d: 5 })).error); assert.equal((await buy('review', { id: T, q: 6, m: 5, d: 5 })).error, 'number');
+  await buy('review', { id: T, q: 5, m: 4, d: 3, text: 'x' }); await buy('review', { id: T, q: 5, m: 5, d: 2, text: 'جيد 0551234567' });
+  let g = await anon('listing', { id: L }); assert.deepEqual(g.score, { n: 1, q: 5, m: 5, d: 2, avg: 4 }); assert.equal(g.reviews[0].text, 'جيد •••'); assert.equal(g.reviews[0].buyer, undefined); assert.equal(g.record.deals, 1); assert.equal((await sup('talk', { id: T })).ev.filter(e => e.k === 'review').length, 1);
+  assert.equal((await sup('hideReview', { id: T, hidden: true })).error, 'role'); await op('hideReview', { id: T, hidden: true }); g = await anon('listing', { id: L }); assert.equal(g.score.n + g.reviews.length, 0); await op('hideReview', { id: T, hidden: false });
+  assert.equal((await sup('offer', { id: T, price: 1, qty: 1, days: 1 })).error, 'closed');
+  const o = await op('overview'); assert.equal(o.deals[0].price, 8.8); assert.ok(!JSON.stringify(o).includes('"ev"'));
+});
+test('email alerts', async () => {
+  const w = await got('op@x.co', /موردون/); assert.equal(w.auth, 'Bearer k'); assert.ok(w.text.includes('https://site.test/#admin')); await got('s@x.co', /onaylandı/);
+  await got('s@x.co', /İletişim/); await got('b@x.co', /بيانات التواصل/); await got('s@x.co', /değerlendirdi/);
+  // One mail per conversation until it is opened; none to who is reading, or who switched alerts off
+  const count = to => mails.filter(m => m.to[0] === to).length, wait = () => new Promise(r => setTimeout(r, 350)); await wait();
+  const T2 = (await buy2('open', { listing: L, price: 6, qty: 60 })).id, n0 = count('b2@x.co'); const o = await got('s@x.co', /teklif/, T2); assert.ok(o.text.includes('Elbise Lale') && o.text.includes('$6 × 60') && o.text.includes('/#t-' + T2)); assert.match(o.html, /dir="ltr"/); await sup('offer', { id: T2, price: 9, qty: 60, days: 9 }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
+  await sup('say', { id: T2, text: 'a' }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
+  await buy2('talk', { id: T2, seen: true }); await sup('say', { id: T2, text: 'b' }); await buy2('talk', { id: T2, seen: true }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
+  await sup('say', { id: T2, text: 'c' }); await wait(); assert.equal(count('b2@x.co'), n0 + 2);
+  await buy2('talk', { id: T2, seen: true }); await buy2('setMe', { mail: false, role: 'admin' }); assert.equal((await buy2('me')).role, 'buyer'); await sup('say', { id: T2, text: 'd' }); await wait(); assert.equal(count('b2@x.co'), n0 + 2);
+  // The test button reports a refusal
+  assert.equal(await buy('mailTest'), true); mailStatus = 403; assert.equal((await buy('mailTest')).error, 'mail'); mailStatus = 200; assert.equal(mails.filter(m => /تجربة/.test(m.subject)).length, 2); assert.equal((await anon('mailTest')).error, 'login');
+  // A refused notice stays in the queue for another try
+  mailStatus = 500; await buy2('talk', { id: T2, seen: true }); await buy2('setMe', { mail: true }); await sup('say', { id: T2, text: 'e' }); await wait(); mailStatus = 200;
+  const { DatabaseSync } = await import('node:sqlite'), db = new DatabaseSync(path.join(process.env.DATA_DIR, 'platform.db'), { readOnly: true }), row = db.prepare("SELECT due,tries FROM mail WHERE kind='turn' AND ref=? AND due IS NOT NULL").get(T2); db.close(); assert.equal(row.tries, 1); assert.ok(row.due > Date.now() + 2e5);
+  // Deletion on request
+  const id = (await op('overview')).users.find(u => u.company === 'B2').id; await buy2('say', { id: T2, text: 'secret words' }); assert.equal((await buy('erase', { id })).error, 'role'); assert.equal(await op('erase', { id }), true);
+  assert.equal(await buy2('me'), null); assert.equal((await buy2('login', { email: 'b2@x.co', password: P.password })).error, 'wrong'); const t2 = await sup('talk', { id: T2 }); assert.equal(t2.status, 'closed'); assert.ok(!JSON.stringify(t2).includes('secret')); assert.ok(!(await op('overview')).users.some(u => u.id === id));
+  const T3 = (await buy('open', { listing: L, price: 6, qty: 60 })).id; await sup('accept', { id: T3, i: 0 }); await got('b@x.co', /وافق المورّد/, T3); assert.ok((await got('s@x.co', /komisyon/, T3)).text.includes('$10.80')); await got('op@x.co', /صفقة جديدة/, T3.slice(0, 8)); const sid = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil').id; assert.equal((await op('erase', { id: sid })).error, 'owes'); await op('feePaid', { id: T3 });
+  const all = JSON.stringify(mails); for (const x of ['WhatsApp', 'pamuk', 'secret', '+966', '+90', 'Sirin', 'SA03']) assert.ok(!all.includes(x), x + ' leaked into a mail');
+});
+test('terms and operator details', async () => {
+  assert.equal((await anon('register', { ...P, agree: undefined, role: 'buyer', email: 'q@x.co', company: 'Q', phone: '+966551234569' })).error, 'agree'); assert.equal(await anon('site'), null); assert.equal((await buy('setSite', {})).error, 'role');
+  await op('setSite', { name: 'N', reg: '1', city: 'R', email: 'i@x.co' }); assert.equal((await anon('site')).email, 'i@x.co');
+  const { default: vm } = await import('node:vm'), LEGAL = vm.runInNewContext(fs.readFileSync(new URL('../public/legal.js', import.meta.url), 'utf8') + ';LEGAL'); for (const k in LEGAL) assert.deepEqual(LEGAL[k][0].map(x => x[1].length).join(), LEGAL[k][1].map(x => x[1].length).join());
+});
+test('goods can state fabric weight and sample price', async () => { const l = { ...(await sup('mine'))[0], gsm: '180', sample: '0' }; const r = await sup('saveListing', l); assert.deepEqual([r.gsm, r.sample], [180, 0]); assert.equal((await sup('saveListing', { ...l, gsm: 'x' })).error, 'number'); assert.equal((await sup('saveListing', { ...l, model: 'Sirin Tekstil 5' })).error, 'contact'); });
+test('contact details are hidden, trade numbers are not', async () => {
+  const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');
+  for (const x of ['0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);
+  assert.equal(mask('اتصل ٠٥٥١٢٣٤٥٦٧ الآن').text, 'اتصل ••• الآن');
+  for (const x of ['3-4-5-6-7-8-9-10-11-12', '0/3-3/6-6/9-9/12', '0-3-6-9-12', '200 adet 8.50 dolar, 18 gün', '500 600 700', '50 100 200 300', '1,250,000', '2026-12-27', '27/12/2026', '8,50 9,00 9,50', '%100 pamuk', '1000 قطعة بسعر 7.25', '2-4-6-8-10-12-14-16', '104-110-116-122-128', 'النموذج 214.الجديد']) assert.equal(mask(x).text, x);
+});
+test('blocking, passwords, request checks', async () => {
+  const s = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil'); await op('setUser', { id: s.id, status: 'blocked' }); assert.equal((await anon('market')).length, 0); assert.equal((await sup('mine')).error, 'blocked');
+  const { password } = await op('resetPassword', { id: s.id }); assert.equal(await sup('me'), null); assert.equal((await sup('login', { email: 's@x.co', password })).company, 'Sirin Tekstil');
+  assert.equal((await fetch(base + '/api/market', { method: 'POST', body: '{}' })).status, 415); assert.equal((await fetch(base + '/api/market', { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' }, body: '{}' })).status, 403);
+  assert.equal((await fetch(base + '/..%2fserver.mjs')).status, 404); assert.equal((await fetch(base + '/photo/' + photo)).headers.get('content-type'), 'image/png'); assert.equal((await anon('constructor')).error, 'missing');
+});

@@ -1,0 +1,11 @@
+node_modules/
+# Server data: accounts, chats, photos
+data/
+*.db
+*.db-*
+# Built by tools/build-demo.sh
+demo/
+# Secrets
+.env
+.env.*
+*.log

@@ -1,0 +1,16 @@
+{
+  "name": "tamam-pazar",
+  "version": "1.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/server.test.mjs",
+    "check": "sh tools/build-demo.sh && node test/browser.cjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}
