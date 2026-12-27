@@ -4,13 +4,13 @@
   // Sections and the kinds of goods in each. A listing stores the kind only; saved kinds must never be renamed
   const CATS = {
     fashion: ['women', 'men', 'dress', 'set', 'tee', 'pants', 'pj', 'baby', 'jacket', 'knit', 'shoes', 'bag', 'acc', 'other'],
-    textile: ['cloth', 'bedding', 'towel', 'curtain', 'carpet', 'yarn', 'textileX'],
+    textile: ['cloth', 'bedding', 'towel', 'curtain', 'yarn', 'textileX'],
+    rug: ['carpet', 'kilim', 'prayer', 'rugX'],
     food: ['oil', 'sweets', 'nuts', 'grain', 'canned', 'spice', 'drink', 'dairy', 'foodX'],
     beauty: ['skin', 'hair', 'perfume', 'soap', 'makeup', 'beautyX'],
-    electronics: ['mobile', 'audio', 'computer', 'camera', 'light', 'electronicsX'],
     appliance: ['cooling', 'washing', 'cooking', 'small', 'vacuum', 'air', 'applianceX'],
     kitchen: ['cookware', 'table', 'storage', 'cleaning', 'kitchenX'],
-    furniture: ['sofa', 'bedroom', 'office', 'outdoor', 'decor', 'furnitureX'],
+    furniture: ['sofa', 'bedroom', 'office', 'outdoor', 'light', 'decor', 'furnitureX'],
     build: ['tile', 'marble', 'sanitary', 'door', 'paint', 'cable', 'buildX'],
     machine: ['foodline', 'packline', 'textline', 'metal', 'farm', 'machineX'],
     auto: ['part', 'filter', 'tire', 'carcare', 'autoX'],
@@ -19,12 +19,13 @@
     pack: ['box', 'sack', 'cup', 'shop', 'packX'],
   };
   const TYPES = Object.values(CATS).flat(), CAT_OF = Object.fromEntries(Object.entries(CATS).flatMap(([c, a]) => a.map(t => [t, c])));
+  for (const t of ['mobile', 'audio', 'computer', 'camera', 'electronicsX']) CAT_OF[t] = 'appliance'; // no longer offered; goods saved earlier keep showing
   const UNITS = ['pc', 'set', 'pair', 'box', 'kg', 'ton', 'l', 'm', 'm2', 'roll', 'pallet'];
   const INCO = ['EXW', 'FOB', 'CIF', 'DDP'];   // what the price covers (Incoterms)
   const CERTS = ['saber', 'sfda', 'halal', 'cst', 'ce', 'iso', 'oeko', 'lab'];
   const POWER = ['60', 'both', '50', '380', 'dc'];
   // Which extra facts a section asks for
-  const ASKS = { fabric: ['fashion', 'textile'], ages: ['fashion'], shelf: ['food', 'beauty'], power: ['electronics', 'appliance', 'machine'], warranty: ['electronics', 'appliance', 'machine', 'furniture', 'auto', 'sport'] };
+  const ASKS = { fabric: ['fashion', 'textile'], ages: ['fashion'], shelf: ['food', 'beauty'], few: ['food'], power: ['appliance', 'machine'], warranty: ['appliance', 'machine', 'furniture', 'auto', 'sport'] };
   const FABRICS = ['cotton', 'denim', 'fleece', 'viscose', 'polyester', 'linen', 'knit', 'blend'];
   const AGES = ['0-2', '2-6', '6-12', '12-16', 'adult'];
   const PHRASES = ['sample', 'shipping', 'mix', 'cert', 'label', 'yes', 'no', 'soon', 'last'];
@@ -108,12 +109,12 @@
       setMe(u, a) { active(u); if (a.phone !== undefined) u.phone = phoneNo(a.phone); if (a.lang !== undefined) u.lang = pick(a.lang, ['ar', 'tr']); if (a.mail !== undefined) u.mail = a.mail === true; return put('user', u); },
       cats: () => { const n = {}; for (const l of db.listing.values()) if (live(l)) n[CAT_OF[l.type]] = (n[CAT_OF[l.type]] || 0) + 1; return n; },
       // kinds: goods whose section or kind, in either language, matches the search words. The page knows those names
-      market(u, { cat = '', type = '', age = '', q = '', kinds = [], sort = 'new' } = {}) {
+      market(u, { cat = '', type = '', age = '', few = false, q = '', kinds = [], sort = 'new' } = {}) {
         const words = String(q).slice(0, 80).toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
-        const out = [...db.listing.values()].filter(l => live(l) && (!cat || CAT_OF[l.type] === cat) && (!type || l.type === type) && (!age || l.ages.includes(age)))
+        const out = [...db.listing.values()].filter(l => live(l) && (!cat || CAT_OF[l.type] === cat) && (!type || l.type === type) && (!few || l.few) && (!age || l.ages.includes(age)))
           .map(l => seeListing(u, l)).filter(l => { const s = [l.model, l.text, l.supplier.company, l.supplier.no, l.supplier.city, l.sizes].join(' ').toLocaleLowerCase('tr'); return words.every(w => s.includes(w)) || Array.isArray(kinds) && kinds.includes(l.type); });
         const rank = s => ((s.avg || 0) * s.n + 7) / (s.n + 2); // one perfect rating must not beat many good ones
-        out.sort(sort === 'low' ? (a, b) => a.price - b.price : sort === 'min' ? (a, b) => a.min - b.min : sort === 'top' ? (a, b) => rank(b.score) - rank(a.score) || b.created - a.created : (a, b) => b.created - a.created);
+        out.sort(sort === 'low' ? (a, b) => a.price - b.price : sort === 'min' ? (a, b) => (a.few || a.min) - (b.few || b.min) : sort === 'top' ? (a, b) => rank(b.score) - rank(a.score) || b.created - a.created : (a, b) => b.created - a.created);
         return out.slice(0, 200);
       },
       listing(u, { id }) {
@@ -134,10 +135,12 @@
         const ages = asks('ages') && Array.isArray(a.ages) ? AGES.filter(x => a.ages.includes(x)) : []; if (asks('ages') && !ages.length) fail('ages');
         const photos = Array.isArray(a.photos) ? a.photos.slice(0, 6) : []; if (!photos.length) fail('photo');
         if (!photos.every(p => typeof p === 'string' && ((old && old.photos.includes(p)) || photoOk(u, p)))) fail('photo');
+        // Food can also be sold in small amounts, below the usual minimum and at its own price
+        const min = num(a.min, 1, 1000000, true), few = asks('few') ? opt(a.few, 1, 1000000, true) : null, fewPrice = asks('few') ? opt(a.fewPrice, .01, 100000) : null; if ((few === null) !== (fewPrice === null) || few >= min) fail('few');
         const l = { id: old?.id || newId(), sup: u.id, type, model: plain(a.model, 80, true, [u.company]), hid: false, ...free(a.text, 1500, false, [u.company]), gsm: asks('fabric') ? opt(a.gsm, 30, 2000, true) : null, sample: opt(a.sample, 0, 10000), fabric: asks('fabric') ? pick(a.fabric, FABRICS) : null, ages,
           unit: pick(a.unit || 'pc', UNITS), inco: a.inco ? pick(a.inco, INCO) : null, certs: Array.isArray(a.certs) ? CERTS.filter(x => a.certs.includes(x)) : [], hs: hsCode(a.hs),
           shelf: asks('shelf') ? opt(a.shelf, 1, 120, true) : null, power: asks('power') && a.power ? pick(a.power, POWER) : null, warranty: asks('warranty') ? opt(a.warranty, 0, 240, true) : null, sizes: /\d{7}/.test(west(str(a.sizes, 80, true))) ? fail('contact') : plain(a.sizes, 80, true),
-          price: num(a.price, .01, 100000), min: num(a.min, 1, 1000000, true), days: num(a.days, 1, 365, true), photos, active: old ? old.active : true, hidden: old ? old.hidden : false, created: old?.created || now() };
+          price: num(a.price, .01, 100000), min, few, fewPrice, days: num(a.days, 1, 365, true), photos, active: old ? old.active : true, hidden: old ? old.hidden : false, created: old?.created || now() };
         return put('listing', l);
       },
       setListing(u, { id, active: on }) { need(u, 'supplier'); const l = get('listing', id); if (l.sup !== u.id) fail('missing'); l.active = !!on; return put('listing', l); },
@@ -147,7 +150,7 @@
         need(u, 'buyer'); const l = get('listing', a.listing); if (!live(l)) fail('missing');
         const dup = [...db.talk.values()].find(t => t.listing === l.id && t.buyer === u.id && t.status === 'open'); if (dup) fail('exists', { id: dup.id });
         const e = terms({ days: l.days, ...a }, [u.company, db.user.get(l.sup).company]);
-        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: { type: l.type, unit: l.unit || 'pc', inco: l.inco || null, model: l.model, price: l.price, min: l.min, days: l.days, photo: l.photos[0] } };
+        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: { type: l.type, unit: l.unit || 'pc', inco: l.inco || null, model: l.model, price: l.price, min: l.min, few: l.few || null, fewPrice: l.fewPrice || null, days: l.days, photo: l.photos[0] } };
         push(t, 'buyer', e); notify('turn', t.sup, t.id); return seeTalk(u, t, true);
       },
       talks: u => { active(u); return [...db.talk.values()].filter(t => t.buyer === u.id || t.sup === u.id).sort((a, b) => b.updated - a.updated).map(t => seeTalk(u, t)); },

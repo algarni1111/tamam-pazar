@@ -117,6 +117,16 @@ test('goods of every section: own facts, units and trade terms', async () => {
   const w = client(); await w('register', { ...P, role: 'buyer', email: 'food@x.co', company: 'Food', phone: '+966551234577' });
   const t = await w('open', { listing: oil.id, price: 50, qty: 100, days: 14 }); assert.deepEqual([t.snap?.unit, t.snap?.inco], ['box', 'FOB'], JSON.stringify(t).slice(0, 300));
 });
+test('food can be sold in small amounts at their own price', async () => {
+  const oil = (await sup('mine')).find(l => l.type === 'oil'), save = x => sup('saveListing', { ...oil, ...x });
+  for (const x of [{ few: 10 }, { fewPrice: 66 }, { few: oil.min, fewPrice: 66 }, { few: 10, fewPrice: '' }]) assert.equal((await save(x)).error, 'few', JSON.stringify(x));
+  assert.equal((await save({ few: 0, fewPrice: 66 })).error, 'number'); assert.deepEqual(await anon('market', { cat: 'food', few: true }), []);
+  const l = await save({ few: '10', fewPrice: '66' }); assert.deepEqual([l.few, l.fewPrice], [10, 66]); assert.deepEqual((await anon('market', { cat: 'food', few: true })).map(x => x.id), [oil.id]);
+  const w = client(); await w('register', { ...P, role: 'buyer', email: 'few@x.co', company: 'Few', phone: '+966551234578' });
+  const t = await w('open', { listing: oil.id, price: 66, qty: 10, days: 14 }); assert.deepEqual([t.snap.few, t.snap.fewPrice, t.offer.qty], [10, 66, 10]);
+  const cloth = await sup('saveListing', { ...oil, id: undefined, type: 'towel', fabric: 'cotton', few: 10, fewPrice: 66 }); assert.deepEqual([cloth.few, cloth.fewPrice], [null, null]);
+  assert.equal((await sup('saveListing', { ...oil, type: 'audio' })).error, 'choice'); await sup('setListing', { id: cloth.id, active: false });
+});
 test('contact details are hidden, trade numbers are not', async () => {
   const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');
   for (const x of ['0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);

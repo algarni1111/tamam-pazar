@@ -96,6 +96,16 @@ const TXT = {
   done1: ["حُفظ التعديل", "Değişiklik kaydedildi"],
   save1: ["احفظ", "Kaydet"],
   needEvery: ["لكل الأقسام", "Tüm bölümler için"],
+  famT: ["أشهر المنتجات التركية", "En bilinen Türk ürünleri"],
+  famFew: ["أغذية تُباع بكميات صغيرة", "Küçük miktarda satılan gıdalar"],
+  fewT: ["كمية صغيرة", "Küçük miktar"],
+  fewFrom: ["من", "en az"],
+  fewOnly: ["تُباع بكميات صغيرة فقط", "Yalnızca küçük miktarda satılanlar"],
+  fewOk: ["كمية صغيرة. سعر المورّد لها", "Küçük miktar. Tedarikçinin fiyatı"],
+  fewShip: ["الشحن يرفع تكلفة الكرتون في الكمية الصغيرة. اتفق مع المورّد عليه قبل الموافقة.", "Küçük miktarda nakliye birim maliyeti artırır. Kabul etmeden önce tedarikçiyle konuşun."],
+  fewQ: ["أصغر كمية تبيعها (اختياري)", "En küçük satış miktarı (isteğe bağlı)"],
+  fewP: ["سعر الوحدة للكمية الصغيرة، بالدولار", "Küçük miktarda birim fiyat (USD)"],
+  fewHint: ["إذا كنت تبيع كميات صغيرة للمتاجر والمطاعم، اكتب أصغر كمية وسعرها. اترك الخانتين فارغتين إذا كنت تبيع بالجملة فقط.", "Mağaza ve restoranlara küçük miktar satıyorsanız en küçük miktarı ve fiyatını yazın. Yalnızca toptan satıyorsanız boş bırakın."],
   catsT: ["اختر قسم تجارتك", "Bölümünüzü seçin"],
   cat: ["القسم", "Bölüm"],
   allCats: ["كل الأقسام", "Tüm bölümler"],
@@ -152,7 +162,7 @@ const TXT = {
   lang: ["اللغة", "Dil"],
   skip: ["تخطَّ إلى المحتوى", "İçeriğe geç"],
   h1: ["من موردي تركيا إلى تجارتك في السعودية، والسعر تتفاوض عليه", "Ürününüzü Suudi alıcılara sergileyin, fiyatta pazarlıkla anlaşın"],
-  lead: ["ملابس وأغذية وإلكترونيات وأجهزة منزلية ومواد بناء. المورّد يعرض بضاعته، وأنت تقدّم سعرك وكميتك حتى تتفقا.", "Giyim, gıda, elektronik, ev aletleri ve yapı malzemeleri. Ürününüzü yükleyin; alıcı fiyat ve miktar teklif eder, anlaşana kadar pazarlık edersiniz."],
+  lead: ["ملابس وأغذية وسجاد وأثاث ومواد بناء. المورّد يعرض بضاعته، وأنت تقدّم سعرك وكميتك حتى تتفقا.", "Giyim, gıda, halı, mobilya ve yapı malzemeleri. Ürününüzü yükleyin; alıcı fiyat ve miktar teklif eder, anlaşana kadar pazarlık edersiniz."],
   joinBuyer: ["أنا تاجر، أريد الشراء", "Alıcıyım"],
   joinSup: ["أنا مورّد، أريد العرض", "Tedarikçiyim, ürün yüklemek istiyorum"],
   exTitle: ["مثال على مفاوضة: 200 كرتون زيت زيتون", "Örnek pazarlık: 200 koli zeytinyağı"],
@@ -321,13 +331,14 @@ const TXT = {
 // [العربية، التركية، وصف القسم بالعربية، وصفه بالتركية]
 const CAT_T = {
   fashion: ["ملابس وأزياء", "Giyim ve moda", "ملابس نساء ورجال وأطفال، وأحذية وحقائب.", "Kadın, erkek ve çocuk giyim, ayakkabı ve çanta."],
-  textile: ["أقمشة ومفروشات", "Kumaş ve ev tekstili", "أقمشة بالمتر، ومفارش ومناشف وستائر وسجاد.", "Metrajlı kumaş, nevresim, havlu, perde ve halı."],
-  food: ["أغذية ومشروبات", "Gıda ve içecek", "زيوت ومكسرات وحلويات وبقوليات ومعلبات.", "Yağ, kuruyemiş, tatlı, bakliyat ve konserve."],
+  textile: ["أقمشة ومفروشات", "Kumaş ve ev tekstili", "أقمشة بالمتر، ومفارش ومناشف وستائر.", "Metrajlı kumaş, nevresim, havlu ve perde."],
+  rug: ["سجاد وكليم", "Halı ve kilim", "سجاد يدوي وآلي، وكليم وسجاد صلاة.", "El ve makine halısı, kilim ve seccade."],
+  food: ["أغذية ومشروبات", "Gıda ve içecek", "زيوت ومكسرات وحلويات ومعلبات، بالجملة أو بكميات صغيرة.", "Yağ, kuruyemiş, tatlı ve konserve. Toptan veya küçük miktar."],
   beauty: ["عناية وتجميل", "Kozmetik ve bakım", "عطور وصابون ومستحضرات للبشرة والشعر.", "Parfüm, sabun, cilt ve saç bakımı."],
   electronics: ["إلكترونيات", "Elektronik", "صوتيات وكاميرات وإضاءة وملحقات الجوال والكمبيوتر.", "Ses, kamera, aydınlatma, telefon ve bilgisayar aksesuarı."],
   appliance: ["أجهزة منزلية", "Ev aletleri", "تبريد وغسيل وطبخ وتكييف وأجهزة صغيرة.", "Soğutma, yıkama, pişirme, klima ve küçük aletler."],
   kitchen: ["مطبخ وأدوات منزلية", "Mutfak ve ev gereçleri", "أواني الطبخ والتقديم والحفظ والتنظيف.", "Pişirme, sofra, saklama ve temizlik gereçleri."],
-  furniture: ["أثاث وديكور", "Mobilya ve dekor", "كنب وغرف نوم ومكاتب وجلسات خارجية.", "Koltuk, yatak odası, ofis ve bahçe mobilyası."],
+  furniture: ["أثاث وديكور", "Mobilya ve dekor", "كنب وغرف نوم ومكاتب وإضاءة.", "Koltuk, yatak odası, ofis mobilyası ve aydınlatma."],
   build: ["مواد بناء", "Yapı malzemeleri", "بلاط ورخام وأدوات صحية وأبواب وكابلات.", "Seramik, mermer, vitrifiye, kapı ve kablo."],
   machine: ["معدات وآلات", "Makine ve ekipman", "خطوط إنتاج وتعبئة ومعدات مطاعم وزراعة.", "Üretim ve dolum hatları, restoran ve tarım ekipmanı."],
   auto: ["قطع سيارات", "Oto yedek parça", "قطع غيار وفلاتر وإطارات وعناية بالسيارة.", "Yedek parça, filtre, lastik ve araç bakımı."],
@@ -337,7 +348,7 @@ const CAT_T = {
 };
 const TYPE_T = {
   women: ["ملابس نسائية", "Kadın giyim"], men: ["ملابس رجالية", "Erkek giyim"], dress: ["فساتين", "Elbise"], set: ["أطقم", "Takım"], tee: ["تيشيرتات", "Tişört"], pants: ["بناطيل", "Pantolon"], pj: ["بيجامات", "Pijama"], baby: ["ملابس مواليد", "Bebek giyim"], jacket: ["جاكيتات", "Mont ve ceket"], knit: ["ملابس محبوكة", "Triko"], shoes: ["أحذية", "Ayakkabı"], bag: ["حقائب", "Çanta"], acc: ["إكسسوارات", "Aksesuar"], other: ["أصناف أخرى", "Diğer"],
-  cloth: ["أقمشة", "Kumaş"], bedding: ["مفارش سرير", "Nevresim"], towel: ["مناشف", "Havlu"], curtain: ["ستائر", "Perde"], carpet: ["سجاد", "Halı"], yarn: ["خيوط", "İplik"], textileX: ["منسوجات أخرى", "Diğer tekstil"],
+  cloth: ["أقمشة", "Kumaş"], bedding: ["مفارش سرير", "Nevresim"], towel: ["مناشف", "Havlu"], curtain: ["ستائر", "Perde"], carpet: ["سجاد", "Halı"], kilim: ["كليم", "Kilim"], prayer: ["سجاد صلاة", "Seccade"], rugX: ["مفروشات أرضية أخرى", "Diğer zemin tekstili"], yarn: ["خيوط", "İplik"], textileX: ["منسوجات أخرى", "Diğer tekstil"],
   oil: ["زيوت وزيتون", "Yağ ve zeytin"], sweets: ["حلويات وشوكولاتة", "Tatlı ve çikolata"], nuts: ["مكسرات وفواكه مجففة", "Kuruyemiş ve kuru meyve"], grain: ["حبوب ومعكرونة", "Bakliyat ve makarna"], canned: ["معلبات وصلصات", "Konserve ve sos"], spice: ["بهارات", "Baharat"], drink: ["قهوة وشاي ومشروبات", "Kahve, çay ve içecek"], dairy: ["أجبان وألبان", "Süt ürünleri"], foodX: ["أغذية أخرى", "Diğer gıda"],
   skin: ["عناية بالبشرة", "Cilt bakımı"], hair: ["عناية بالشعر", "Saç bakımı"], perfume: ["عطور", "Parfüm"], soap: ["صابون ومنظفات شخصية", "Sabun ve temizlik"], makeup: ["مكياج", "Makyaj"], beautyX: ["منتجات عناية أخرى", "Diğer bakım"],
   mobile: ["ملحقات جوال", "Telefon aksesuarı"], audio: ["سماعات وصوتيات", "Ses ürünleri"], computer: ["كمبيوتر وملحقاته", "Bilgisayar ve çevre birimi"], camera: ["كاميرات ومراقبة", "Kamera ve güvenlik"], light: ["إضاءة", "Aydınlatma"], electronicsX: ["إلكترونيات أخرى", "Diğer elektronik"],
@@ -377,7 +388,12 @@ const NEED_T = {
   newOnly: ["الملابس المستعملة ممنوعة من الدخول.", "Kullanılmış giysi ithalatı yasaktır."],
   newTire: ["الإطارات المستعملة والمجدّدة ممنوعة من الدخول.", "Kullanılmış ve kaplama lastik ithalatı yasaktır."],
 };
-const CAT_NEED = { fashion: ['saber', 'origin', 'newOnly'], textile: ['saber', 'origin'], food: ['sfdaFood', 'halal', 'label'], beauty: ['sfdaCos', 'label'], electronics: ['saber', 'cst', 'power'], appliance: ['saber', 'power', 'origin'], kitchen: ['saber', 'origin'], furniture: ['saber', 'origin'], build: ['saber', 'origin'], machine: ['saber', 'power', 'origin'], auto: ['saber', 'newTire', 'origin'], kids: ['saber', 'origin'], sport: ['saber', 'origin'], pack: ['saber', 'origin'] };
+// Goods Turkey is known for: kind -> name and the city it is known from. The photo is img/f-<kind>.webp
+const FAMOUS = {
+  nuts: ["بندق", "Fındık", "غيرسون", "Giresun"], sweets: ["بقلاوة وحلقوم", "Baklava ve lokum", "غازي عنتاب", "Gaziantep"], oil: ["زيت زيتون", "Zeytinyağı", "أيفاليك", "Ayvalık"], carpet: ["سجاد", "Halı", "أوشاك", "Uşak"],
+  towel: ["مناشف قطن", "Pamuk havlu", "دنيزلي", "Denizli"], pants: ["جينز", "Kot", "إسطنبول", "İstanbul"], marble: ["رخام", "Mermer", "أفيون", "Afyon"], cookware: ["نحاسيات", "Bakır işi", "غازي عنتاب", "Gaziantep"],
+};
+const CAT_NEED = { fashion: ['saber', 'origin', 'newOnly'], textile: ['saber', 'origin'], rug: ['saber', 'origin'], food: ['sfdaFood', 'halal', 'label'], beauty: ['sfdaCos', 'label'], appliance: ['saber', 'cst', 'power', 'origin'], kitchen: ['saber', 'origin'], furniture: ['saber', 'origin'], build: ['saber', 'origin'], machine: ['saber', 'power', 'origin'], auto: ['saber', 'newTire', 'origin'], kids: ['saber', 'origin'], sport: ['saber', 'origin'], pack: ['saber', 'origin'] };
 const BANNED = [
   ["الخمور، ولحم الخنزير ومشتقاته", "Alkol, domuz eti ve türevleri"], ["المخدرات وما في حكمها", "Uyuşturucu maddeler"], ["الأسلحة والذخائر", "Silah ve mühimmat"],
   ["البضاعة المقلّدة أو التي تحمل علامة دون إذن صاحبها", "Taklit veya izinsiz marka taşıyan ürünler"], ["الملابس المستعملة، والإطارات المستعملة أو المجدّدة", "Kullanılmış giysi, kullanılmış veya kaplama lastik"], ["المواد المخلّة بالآداب، وكل ما يمنعه نظام السعودية أو تركيا", "Müstehcen ürünler ve iki ülke mevzuatının yasakladığı her şey"],
@@ -415,6 +431,7 @@ const ERR = {
   long: ["النص أو العدد أكبر من المسموح.", "İzin verilen sınır aşıldı."],
   number: ["راجع الأرقام: يجب أن تكون أكبر من صفر.", "Sayıları kontrol edin: sıfırdan büyük olmalı."],
   choice: ["اختر من القائمة.", "Listeden seçin."],
+  few: ["اكتب الكمية الصغيرة وسعرها معًا، وتكون أقل من «أقل كمية للطلب».", "Küçük miktarı ve fiyatını birlikte yazın; minimum siparişten az olmalı."],
   hs: ["رمز HS ستة أرقام، مثل 150920.", "HS kodu 6 hanelidir, örn. 150920."],
   ages: ["اختر فئة عمرية واحدة على الأقل.", "En az bir yaş grubu seçin."],
   photo: ["أضف صورة بصيغة JPG أو PNG أو WebP.", "JPG, PNG veya WebP fotoğraf ekleyin."],

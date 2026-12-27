@@ -134,7 +134,7 @@ export const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('type', 405);
     const id = /^\/photo\/([0-9a-f]{18})$/.exec(url)?.[1], p = id && Q.photo.get(id), f = p ? path.join(data, 'photos', id) : files[url];
     if (!f) { res.writeHead(404).end('Not found'); return; }
-    res.writeHead(200, { 'content-type': p ? p.type : TYPES[f.split('.').pop()] || 'application/octet-stream', 'cache-control': p ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    res.writeHead(200, { 'content-type': p ? p.type : TYPES[f.split('.').pop()] || 'application/octet-stream', 'cache-control': p ? 'public, max-age=31536000, immutable' : f.endsWith('.webp') ? 'public, max-age=604800' : 'no-cache' });
     if (req.method === 'HEAD') res.end(); else fs.createReadStream(f).on('error', () => res.destroy()).pipe(res);
   } catch (e) {
     if (!e.code || (!e.status && !/^[a-z]+$/.test(e.code))) { console.error(e); e = { code: 'server', status: 500 }; }
