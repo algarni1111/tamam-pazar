@@ -13,7 +13,7 @@
     appliance: ['cooling', 'washing', 'cooking', 'small', 'vacuum', 'air', 'applianceX'],
     kitchen: ['cookware', 'table', 'storage', 'cleaning', 'kitchenX'],
     furniture: ['sofa', 'bedroom', 'office', 'outdoor', 'light', 'decor', 'furnitureX'],
-    build: ['tile', 'marble', 'sanitary', 'door', 'paint', 'cable', 'buildX'],
+    build: ['tile', 'marble', 'sanitary', 'door', 'paint', 'cable', 'timber', 'buildX'],
     machine: ['foodline', 'packline', 'textline', 'metal', 'farm', 'machineX'],
     auto: ['part', 'filter', 'tire', 'carcare', 'autoX'],
     sport: ['gym', 'camp', 'ball', 'sportX'],
