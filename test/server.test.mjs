@@ -34,7 +34,7 @@ test('listings wait for approval, photos belong to their uploader', async () => 
   const up = (c, b) => c('photo', {}, { headers: { 'content-type': 'image/png' }, body: b });
   photo = (await up(sup, png)).id; assert.match(photo, /^[0-9a-f]{18}$/);
   assert.equal((await up(sup, Buffer.from('<svg onload=x>'))).error, 'photo'); assert.equal((await up(buy, png)).error, 'role');
-  const l = { type: 'dress', model: 'Lale', fabric: 'cotton', ages: ['2-6'], sizes: '3-4-5', price: 9.5, min: 60, days: 20, photos: [photo] };
+  const l = { tr: true, seasons: ['summer', 'x'], type: 'kidDress', model: 'Lale', fabric: 'cotton', ages: ['2-6'], sizes: '3-4-5', price: 9.5, min: 60, days: 20, photos: [photo] };
   assert.equal((await sup2('saveListing', l)).error, 'photo'); assert.equal((await buy('saveListing', l)).error, 'role'); assert.equal((await sup('saveListing', { ...l, price: -1 })).error, 'number');
   L = (await sup('saveListing', l)).id; assert.equal((await anon('market')).length, 0);
   assert.equal((await sup('setUser', { id: 'x', status: 'ok' })).error, 'role');
@@ -80,7 +80,7 @@ test('email alerts', async () => {
   await got('s@x.co', /İletişim/); await got('b@x.co', /بيانات التواصل/); await got('s@x.co', /değerlendirdi/);
   // One mail per conversation until it is opened; none to who is reading, or who switched alerts off
   const count = to => mails.filter(m => m.to[0] === to).length, wait = () => new Promise(r => setTimeout(r, 350)); await wait();
-  const T2 = (await buy2('open', { listing: L, price: 6, qty: 60 })).id, n0 = count('b2@x.co'); const o = await got('s@x.co', /teklif/, T2); assert.ok(o.text.includes('Elbise Lale') && o.text.includes('$6 × 60') && o.text.includes('/#t-' + T2)); assert.match(o.html, /dir="ltr"/); await sup('offer', { id: T2, price: 9, qty: 60, days: 9 }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
+  const T2 = (await buy2('open', { listing: L, price: 6, qty: 60 })).id, n0 = count('b2@x.co'); const o = await got('s@x.co', /teklif/, T2); assert.ok(o.text.includes('Kız çocuk elbise Lale') && o.text.includes('$6 × 60') && o.text.includes('/#t-' + T2)); assert.match(o.html, /dir="ltr"/); await sup('offer', { id: T2, price: 9, qty: 60, days: 9 }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
   await sup('say', { id: T2, text: 'a' }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
   await buy2('talk', { id: T2, seen: true }); await sup('say', { id: T2, text: 'b' }); await buy2('talk', { id: T2, seen: true }); await wait(); assert.equal(count('b2@x.co'), n0 + 1);
   await sup('say', { id: T2, text: 'c' }); await wait(); assert.equal(count('b2@x.co'), n0 + 2);
@@ -108,11 +108,11 @@ test('people can change their own phone number', async () => {
 });
 test('goods can state fabric weight and sample price', async () => { const l = { ...(await sup('mine'))[0], gsm: '180', sample: '0' }; const r = await sup('saveListing', l); assert.deepEqual([r.gsm, r.sample], [180, 0]); assert.equal((await sup('saveListing', { ...l, gsm: 'x' })).error, 'number'); assert.equal((await sup('saveListing', { ...l, model: 'Sirin Tekstil 5' })).error, 'contact'); });
 test('goods of every section: own facts, units and trade terms', async () => {
-  const old = (await sup('mine'))[0], base = { sizes: '12 x 1 L', price: 58, min: 100, days: 14, photos: old.photos, model: 'Ege' };
+  const old = (await sup('mine'))[0], base = { tr: true, sizes: '12 x 1 L', price: 58, min: 100, days: 14, photos: old.photos, model: 'Ege' };
   const oil = await sup('saveListing', { ...base, type: 'oil', unit: 'box', inco: 'FOB', certs: ['halal', 'nope'], hs: '1509.20', shelf: '18', power: '60', fabric: 'cotton', ages: ['2-6'] });
   assert.deepEqual([oil.unit, oil.inco, oil.certs, oil.hs, oil.shelf, oil.power, oil.fabric, oil.ages], ['box', 'FOB', ['halal'], '150920', 18, null, null, []]);
   for (const [k, v, e] of [['unit', 'x', 'choice'], ['inco', 'x', 'choice'], ['type', 'x', 'choice'], ['hs', '0555555501', 'hs'], ['hs', '555', 'hs'], ['shelf', '999', 'number']]) assert.equal((await sup('saveListing', { ...base, type: 'oil', [k]: v })).error, e, k + ' ' + v);
-  assert.equal((await sup('saveListing', { ...base, type: 'dress', fabric: 'cotton' })).error, 'ages'); assert.equal((await sup('saveListing', { ...base, type: 'cloth' })).error, 'choice');
+  assert.equal((await sup('saveListing', { ...base, type: 'kidDress', fabric: 'cotton' })).error, 'ages'); assert.equal((await sup('saveListing', { ...base, type: 'cloth' })).error, 'choice');
   assert.deepEqual((await anon('market', { cat: 'food' })).map(l => l.id), [oil.id]); assert.ok((await anon('market', { q: 'zeytin', kinds: ['oil'] })).some(l => l.id === oil.id)); assert.equal((await anon('cats')).food, 1);
   const w = client(); await w('register', { ...P, role: 'buyer', email: 'food@x.co', company: 'Food', phone: '+966551234577' });
   const t = await w('open', { listing: oil.id, price: 50, qty: 100, days: 14 }); assert.deepEqual([t.snap?.unit, t.snap?.inco], ['box', 'FOB'], JSON.stringify(t).slice(0, 300));
@@ -126,6 +126,14 @@ test('food can be sold in small amounts at their own price', async () => {
   const t = await w('open', { listing: oil.id, price: 66, qty: 10, days: 14 }); assert.deepEqual([t.snap.few, t.snap.fewPrice, t.offer.qty], [10, 66, 10]);
   const cloth = await sup('saveListing', { ...oil, id: undefined, type: 'towel', fabric: 'cotton', few: 10, fewPrice: 66 }); assert.deepEqual([cloth.few, cloth.fewPrice], [null, null]);
   assert.equal((await sup('saveListing', { ...oil, type: 'audio' })).error, 'choice'); await sup('setListing', { id: cloth.id, active: false });
+});
+test('clothes have seasons, and only goods made in Türkiye are accepted', async () => {
+  const l = (await sup('mine')).find(x => x.type === 'kidDress'), find = async a => (await anon('market', a)).some(x => x.id === l.id); assert.deepEqual(l.seasons, ['summer']);
+  for (const tr of [undefined, false, 'yes']) assert.equal((await sup('saveListing', { ...l, tr })).error, 'made');
+  assert.deepEqual([await find({ cat: 'kids', season: 'summer' }), await find({ season: 'winter' }), await find({ cat: 'fashion' }), await find({ cat: 'kids', type: 'kidDress', age: '2-6' })], [true, false, false, true]);
+  await sup('saveListing', { ...l, seasons: [] }); assert.equal(await find({ season: 'winter' }), true); await sup('saveListing', l);
+  const add = x => sup('saveListing', { ...l, id: undefined, ...x }), gown = await add({ type: 'bridal' }), toy = await add({ type: 'toy', fabric: undefined }); assert.deepEqual([gown.ages, gown.seasons, toy.ages, toy.seasons, toy.fabric], [[], ['summer'], [], [], null]);
+  for (const x of [gown, toy]) await sup('setListing', { id: x.id, active: false });
 });
 test('contact details are hidden, trade numbers are not', async () => {
   const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');

@@ -1,10 +1,10 @@
 {
-const $ = id => document.getElementById(id), { CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, AGES, PHRASES } = Platform;
+const $ = id => document.getElementById(id), { CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, asksFor, AGES, SEASONS, PHRASES } = Platform;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const keep = (k, v) => { try { return v === undefined ? localStorage.getItem('pf.' + k) : localStorage.setItem('pf.' + k, v); } catch { return null; } };
 const LANGS = ['ar', 'tr'], NAMES = ['العربية', 'Türkçe'];
 let L = Math.max(0, LANGS.indexOf(keep("lang") || (globalThis.DEMO ? "ar" : navigator.language.slice(0, 2))));
-let me = null, route = '', NONE = () => ({ q: '', cat: '', type: '', age: '', sort: 'new' }), filter = NONE(), photos = [], ask = '', turn = 0, shown = '';
+let me = null, route = '', NONE = () => ({ q: '', cat: '', type: '', age: '', season: '', sort: 'new' }), filter = NONE(), photos = [], ask = '', turn = 0, shown = '';
 const T = k => TXT[k][L], pick = p => p[L];
 
 const api = globalThis.DEMO ? (n, a) => DEMO.call(n, a) : async (n, a) => {
@@ -25,6 +25,7 @@ const pcs = (v, unit = 'pc') => plural(v, UNIT_T[unit][0]) || `${n(v)} ${UNIT_T[
 const unitName = (u = 'pc') => L ? UNIT_T[u][1] : UNIT_T[u][0][4], per = u => L ? `/ ${unitName(u)}` : `لكل ${unitName(u)}`;
 const months = v => plural(v, ['شهر واحد', 'شهران', 'أشهر', 'شهرًا']) || `${n(v)} ay`;
 const ageName = x => x === 'adult' ? T('adult') : `<bdi dir="ltr">${x}</bdi>`, ages = a => a.map(ageName).join(L ? ', ' : '، ');
+const seasons = (a = []) => a.length % SEASONS.length ? a.map(x => pick(SEASON_T[x])).join(L ? ', ' : '، ') : T('allSeasons');
 const incoOf = x => x ? `<bdi dir="ltr">${x}</bdi>` : '';
 const catOf = x => CAT_OF[x.type];
 const days = v => plural(v, ['يوم واحد', 'يومان', 'أيام', 'يومًا']) || `${n(v)} ${T('days')}`;
@@ -70,12 +71,12 @@ const heroPts = [{ by: 'sup', price: 62 }, { by: 'buyer', price: 50 }, { by: 'su
 const card = l => `<li class="item"><img src="${src(l.photos[0])}" alt="" loading="lazy" width="900" height="675"><div class="in"><p class="note">${pick(CAT_T[catOf(l)])}</p><h3><a href="#l-${l.id}">${title(l)}</a></h3>
   <p class="price">${usd(l.price)} <small>${per(l.unit)}${comma()}${sar(l.price)}</small></p>${facts([[T('min'), pcs(l.min, l.unit)], l.few && [T('fewT'), fewOf(l)], [T('ready'), days(l.days)], l.inco && [T('inco'), incoOf(l.inco)]])}<p class="foot"><span>${by(l.supplier)}</span>${l.score.n ? stars(l.score) : ''}</p></div></li>`;
 const fewOf = x => `${T('fewFrom')} ${pcs(x.few, x.unit)}${comma()}${usd(x.fewPrice)} ${per(x.unit)}`;
-const filtered = () => filter.q || filter.type || filter.age || filter.few;
+const filtered = () => filter.q || filter.type || filter.age || filter.season || filter.few;
 const FEW = 8;
 const cards = a => a.length ? (filter.cat || filter.all || filtered() ? a : a.slice(0, FEW)).map(card).join('') + (!filter.cat && !filter.all && !filtered() && a.length > FEW ? `<li class="more"><button class="btn ghost" data-do="all">${T('showAll')}</button></li>` : '') : `<li class="stack none"><p>${filtered() ? T('none') : T(filter.cat ? 'emptyCat' : 'empty')}</p><div>${filtered() ? `<button class="btn ghost" data-do="clear">${T('clear')}</button>` : !me ? `<a class="btn" href="#join-supplier">${T('beFirst').replace(filter.cat ? '' : /( في هذا القسم|Bu bölümde )/, '')}</a>` : me.role === 'supplier' ? `<a class="btn" href="#add">${T('add')}</a>` : ''}</div></li>`;
 const photo = (c, lazy) => `<img src="img/c-${c}.webp" alt="" width="800" height="600"${lazy ? ' loading="lazy"' : ''}>`;
 const wall = n0 => `<ul class="wall">${Object.keys(CATS).map(c => `<li><a href="#c-${c}">${photo(c)}<strong>${pick(CAT_T[c])}</strong>${n0[c] ? `<span>${n(n0[c])}</span>` : ''}</a></li>`).join('')}</ul>`;
-const famous = () => `<ul class="fam">${Object.keys(FAMOUS).map(k => `<li><a href="#c-${CAT_OF[k]}" data-do="kind" data-v="${k}"><img src="img/f-${k}.webp" alt="" width="640" height="480"><strong>${pick(FAMOUS[k])}</strong><span>${FAMOUS[k][L + 2]}</span></a></li>`).join('')}</ul>`;
+const famous = () => `<ul class="fam">${Object.keys(FAMOUS).map(k => `<li><a href="#c-${CAT_OF[k] || k}" data-do="kind" data-v="${k}"><img src="img/f-${k}.webp" alt="" width="640" height="480"><strong>${pick(FAMOUS[k])}</strong><span>${FAMOUS[k][L + 2]}</span></a></li>`).join('')}</ul>`;
 const ALL_NEED = ['saber', 'origin'];
 const needs = (c, skip = []) => `<ul class="needs">${(CAT_NEED[c] || ALL_NEED).filter(k => !skip.includes(k)).map(k => `<li>${pick(NEED_T[k])}</li>`).join('')}</ul>`;
 const finder = () => `<form class="find" data-form="find" role="search"><label><span class="vh">${T('search')}</span><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="${T('search')}" value="${esc(filter.q)}"></label><button class="btn">${T('find')}</button></form>`;
@@ -99,7 +100,7 @@ const pages = {
     if (!Object.hasOwn(CATS, cat)) throw { code: 'missing' }; if (filter.cat !== cat) filter = { ...NONE(), cat }; const a = await search();
     return `<section class="head"><div class="wrap"><div><nav class="crumb" aria-label="${T('cats')}"><a href="#market">${T('market')}</a></nav><h1>${pick(CAT_T[cat])}</h1><p>${CAT_T[cat][L + 2]}</p></div></div>${photo(cat)}</section>
       <div class="wrap"><div class="chips" role="group" aria-label="${T('type')}">${['', ...CATS[cat]].map(t => `<button data-do="type" data-v="${t}" aria-pressed="${filter.type === t}">${t ? pick(TYPE_T[t]) : T('allTypes')}</button>`).join('')}</div>
-      <div class="filters">${named('q', T('search'), 'type="search" autocomplete="off"', filter.q)}${choose('cat', 'cat', CAT_T, cat)}${cat === 'fashion' ? choose('age', 'age', Object.fromEntries(AGES.map(x => [x, x === 'adult' ? T('adult') : x])), filter.age, T('allAges')) : ''}${sorts()}</div>${ASKS.few.includes(cat) ? `<label class="tick"><input type="checkbox" id="few" ${filter.few ? 'checked' : ''}><span>${T('fewOnly')}</span></label>` : ''}<ul class="grid" id="grid">${cards(a)}</ul>
+      <div class="filters">${named('q', T('search'), 'type="search" autocomplete="off"', filter.q)}${choose('cat', 'cat', CAT_T, cat)}${cat === 'fashion' || cat === 'kids' ? choose('season', 'season', SEASON_T, filter.season, T('allSeasons')) : ''}${cat === 'kids' ? choose('age', 'age', Object.fromEntries(AGES.map(x => [x, x])), filter.age, T('allAges')) : ''}${sorts()}</div>${ASKS.few.includes(cat) ? `<label class="tick"><input type="checkbox" id="few" ${filter.few ? 'checked' : ''}><span>${T('fewOnly')}</span></label>` : ''}<ul class="grid" id="grid">${cards(a)}</ul>
       <section class="need"><h2>${T('needT')}</h2>${needs(cat)}<p class="note">${T('needN')} <a href="#rules">${T('rules')}</a></p></section></div>`;
   },
   rules: () => `<article class="wrap legal stack"><div><h1>${T('rules')}</h1><p>${T('rulesL')}</p></div><section class="ban"><h2>${T('banT')}</h2><ul>${BANNED.map(x => `<li>${pick(x)}</li>`).join('')}</ul></section>
@@ -114,8 +115,8 @@ const pages = {
       <section class="stack"><div class="row sb"><h2>${T('reviews')}</h2>${l.score.n ? stars(l.score) : ''}</div>${l.score.n ? parts(l.score) : `<p>${T('noReviews')}</p>`}${l.reviews.length ? `<ul class="revs">${l.reviews.map((r, i) => `<li><div class="row sb">${stars(mean(r))}<span class="note">${T('buyNo')}${L ? ', ' : '، '}<bdi>${esc(r.city)}</bdi>${comma()}${pcs(r.qty, l.unit)}${comma()}${month(r.at)}</span></div>${r.text ? `<p data-tr="${i + 1}" dir="auto">${esc(r.text)}</p>` : ''}</li>`).join('')}</ul>` : ''}<p class="note">${T('onlyReal')}</p></section></div>
       <div class="stack"><div><h1>${title(l)}</h1><p>${by(l.supplier)}</p><p>${stars(l.score)}</p></div><div><p class="note">${T('asking')}</p><p class="big">${usd(l.price)} <small class="note">${per(l.unit)}${comma()}${sar(l.price)}</small></p>${l.few ? `<p><strong>${T('fewT')}:</strong> ${fewOf(l)}</p><p class="note">${T('fewShip')}</p>` : ''}</div>
       <div class="box stack act">${act}</div>
-      <section><h2>${T('detailsT')}</h2>${facts([[T('min'), pcs(l.min, l.unit)], l.few && [T('fewT'), fewOf(l)], [T('ready'), days(l.days)], [T('sample'), l.sample === 0 ? T('freeS') : l.sample ? usd(l.sample) : T('askS')], l.fabric && [T('fabric'), pick(FABRIC_T[l.fabric])], l.gsm && [T('gsm'), n(l.gsm)], [T(cat === 'fashion' ? 'sizes' : 'spec'), `<bdi>${esc(l.sizes)}</bdi>`], l.ages.length && [T('ages'), ages(l.ages)], l.shelf && [T('shelf'), months(l.shelf)], ASKS.power.includes(cat) && [T('power'), l.power ? `<bdi>${pick(POWER_T[l.power])}</bdi>` : T('powerAsk')], l.warranty != null && [T('warranty'), l.warranty ? months(l.warranty) : T('noWar')]])}</section>
-      <section><h2>${T('tradeT')}</h2>${facts([[T('inco'), l.inco ? `<strong>${incoOf(l.inco)}</strong><br><small class="note">${pick(INCO_T[l.inco])}</small>` : T('incoAsk')], l.hs && [T('hs'), `<bdi dir="ltr">${esc(l.hs)}</bdi>`], l.certs?.length && [T('certs'), l.certs.map(c => `<span class="tag"><bdi>${pick(CERT_T[c])}</bdi></span>`).join(' ')]])}${l.certs?.length ? `<p class="note">${T('certsN')}</p>` : ''}</section><div class="box stack"><h2>${T('aboutSup')}</h2>${sup(l.record, l.supplier)}</div></div></div>`;
+      <section><h2>${T('detailsT')}</h2>${facts([[T('min'), pcs(l.min, l.unit)], l.few && [T('fewT'), fewOf(l)], [T('ready'), days(l.days)], [T('sample'), l.sample === 0 ? T('freeS') : l.sample ? usd(l.sample) : T('askS')], l.fabric && [T('fabric'), pick(FABRIC_T[l.fabric])], l.gsm && [T('gsm'), n(l.gsm)], [T(asksFor('season', l.type) ? 'sizes' : 'spec'), `<bdi>${esc(l.sizes)}</bdi>`], l.ages.length && [T('ages'), ages(l.ages)], asksFor('season', l.type) && [T('season'), seasons(l.seasons)], l.shelf && [T('shelf'), months(l.shelf)], ASKS.power.includes(cat) && [T('power'), l.power ? `<bdi>${pick(POWER_T[l.power])}</bdi>` : T('powerAsk')], l.warranty != null && [T('warranty'), l.warranty ? months(l.warranty) : T('noWar')]])}</section>
+      <section><h2>${T('tradeT')}</h2>${facts([l.tr && [T('madeIn'), T('madeTr')], [T('inco'), l.inco ? `<strong>${incoOf(l.inco)}</strong><br><small class="note">${pick(INCO_T[l.inco])}</small>` : T('incoAsk')], l.hs && [T('hs'), `<bdi dir="ltr">${esc(l.hs)}</bdi>`], l.certs?.length && [T('certs'), l.certs.map(c => `<span class="tag"><bdi>${pick(CERT_T[c])}</bdi></span>`).join(' ')]])}${l.certs?.length ? `<p class="note">${T('certsN')}</p>` : ''}</section><div class="box stack"><h2>${T('aboutSup')}</h2>${sup(l.record, l.supplier)}</div></div></div>`;
   },
   async talks() {
     const a = await api('talks');
@@ -143,13 +144,14 @@ const pages = {
     return `<form class="wrap form stack" data-form="listing" data-id="${id || ''}"><h1>${T(id ? 'edit' : 'add')}</h1><fieldset><legend>${T('photos')}</legend><div class="up" id="up"></div><p class="note">${T('photoHint')}</p></fieldset>
       <div class="fields f2">${choose('g-cat', 'cat', CAT_T, cat)}${choose('g-type', 'type', kinds(cat), l.type)}${field('g-model', 'model', 'maxlength="80" dir="auto" autocomplete="off"', l.model)}<label><span id="g-sizes-t"></span><input id="g-sizes" maxlength="80" dir="auto" autocomplete="off" value="${esc(l.sizes)}"></label></div>
       <fieldset data-ask="ages"><legend>${T('ages')}</legend><div class="checks">${AGES.map(x => `<label><input type="checkbox" id="g-a${x}" name="ages" value="${x}" ${l.ages.includes(x) ? 'checked' : ''}><span>${ageName(x)}</span></label>`).join('')}</div></fieldset>
+      <fieldset data-ask="season"><legend>${T('season')}</legend><div class="checks">${SEASONS.map(x => `<label><input type="checkbox" id="g-s${x}" ${l.seasons?.includes(x) ? 'checked' : ''}><span>${pick(SEASON_T[x])}</span></label>`).join('')}</div><p class="note">${T('seasonHint')}</p></fieldset>
       <div class="fields f2" data-ask="fabric">${choose('g-fabric', 'fabric', FABRIC_T, l.fabric)}${field('g-gsm', 'gsmF', 'inputmode="numeric" dir="ltr" autocomplete="off"', l.gsm)}</div>
       <div class="fields f2">${choose('g-unit', 'unit', Object.fromEntries(UNITS.map(u => [u, unitName(u)])), l.unit || 'pc')}${field('f-price', 'price', 'inputmode="decimal" dir="ltr" autocomplete="off"', l.price)}${field('g-min', 'minq', 'inputmode="numeric" dir="ltr" autocomplete="off"', l.min)}${field('f-days', 'lead2', 'inputmode="numeric" dir="ltr" autocomplete="off"', l.days)}</div>
       <div data-ask="few"><div class="fields f2">${field('g-few', 'fewQ', 'inputmode="numeric" dir="ltr" autocomplete="off"', l.few)}${field('g-fewp', 'fewP', 'inputmode="decimal" dir="ltr" autocomplete="off"', l.fewPrice)}</div><p class="note">${T('fewHint')}</p></div>
       <div><label><span>${T('inco')}</span><select id="g-inco">${options(Object.fromEntries(INCO.map(x => [x, `${x}: ${pick(INCO_T[x])}`])), l.inco, T('incoAsk'))}</select></label><p class="note">${T('incoHint')}</p></div>
       <div class="fields f2">${field('g-sample', 'sampleF', 'inputmode="decimal" dir="ltr" autocomplete="off"', l.sample)}${field('g-hs', 'hsF', 'inputmode="numeric" dir="ltr" maxlength="9" autocomplete="off" placeholder="150920"', l.hs)}<div data-ask="shelf">${field('g-shelf', 'shelfF', 'inputmode="numeric" dir="ltr" autocomplete="off"', l.shelf)}</div><div data-ask="power">${choose('g-power', 'power', POWER_T, l.power, T('powerAsk'))}</div><div data-ask="warranty">${field('g-warranty', 'warrantyF', 'inputmode="numeric" dir="ltr" autocomplete="off"', l.warranty)}</div></div>
       <fieldset><legend>${T('certsF')}</legend><div class="checks">${CERTS.map(x => `<label><input type="checkbox" id="g-c${x}" ${l.certs?.includes(x) ? 'checked' : ''}><span><bdi>${pick(CERT_T[x])}</bdi></span></label>`).join('')}</div></fieldset>
-      ${area('g-text', 'text', 1500, l.text)}<p class="note">${T('autoTr')}<br>${T('feeOn')}<br><a href="#rules" target="_blank">${T('rules')}</a></p><p class="err" role="alert"></p><button class="btn">${T('save')}</button></form>`;
+      ${area('g-text', 'text', 1500, l.text)}<label class="tick"><input type="checkbox" id="g-tr" ${l.tr ? 'checked' : ''}><span>${T('madeQ')}</span></label><p class="note">${T('autoTr')}<br>${T('feeOn')}<br><a href="#rules" target="_blank">${T('rules')}</a></p><p class="err" role="alert"></p><button class="btn">${T('save')}</button></form>`;
   },
   edit: id => pages.add(id),
   async admin() {
@@ -190,8 +192,9 @@ const UNIT_OF = { textile: 'm', food: 'box', beauty: 'box', build: 'm2', pack: '
 function fit(fresh) {
   const c = $('g-cat')?.value; if (!c) return; const was = $('g-type').value;
   $('g-type').innerHTML = options(kinds(c), was); if (fresh) $('g-unit').value = UNIT_OF[c] || 'pc';
-  document.querySelectorAll('[data-ask]').forEach(e => e.hidden = !ASKS[e.dataset.ask].includes(c));
-  $('g-sizes-t').textContent = T(c === 'fashion' ? 'sizes' : 'spec'); $('g-sizes').placeholder = T(c === 'fashion' ? 'sizesEx' : 'specEx');
+  const type = $('g-type').value, wear = asksFor('season', type);
+  document.querySelectorAll('[data-ask]').forEach(e => e.hidden = !asksFor(e.dataset.ask, type));
+  $('g-sizes-t').textContent = T(wear ? 'sizes' : 'spec'); $('g-sizes').placeholder = T(wear ? 'sizesEx' : 'specEx');
 }
 const drawUp = () => { const u = $('up'); if (u) u.innerHTML = photos.map((p, i) => `<div><img src="${src(p)}" alt="">${i ? '' : `<span class="cover">${T('cover')}</span>`}<button type="button" data-do="unphoto" data-i="${i}" aria-label="${T('remove')} ${i + 1}">×</button></div>`).join('') + (photos.length < 6 ? `<label>${T('addPhoto')}<input type="file" id="g-file" accept="image/*" multiple></label>` : ''); };
 const inputs = () => [...$('view').querySelectorAll('input[id],textarea[id],select[id]')].filter(e => e.type !== 'file' && e.type !== 'password');
@@ -266,7 +269,7 @@ const forms = {
   async open(f) { try { const t = await api('open', { listing: f.dataset.id, ...offer() }); toast(T(t.ev.at(-1).hid ? 'masked' : 'sent')); go('t-' + t.id); } catch (e) { if (e.code === 'exists') go('t-' + e.id); else throw e; } },
   async offer(f) { const t = await api('offer', { id: f.dataset.id, ...offer() }); ask = ''; $('f-price').value = $('f-text').value = ''; toast(T(t.ev.at(-1).hid ? 'masked' : 'sent')); await show(true); },
   async say(f) { const t = await api('say', { id: f.dataset.id, text: $('m-text').value }); if (t.ev.at(-1).hid) toast(T('masked')); $('m-text').value = ''; await show(true); },
-  async listing(f) { const l = await api('saveListing', { id: f.dataset.id || undefined, type: $('g-type').value, model: $('g-model').value, fabric: $('g-fabric').value, sizes: $('g-sizes').value, ages: AGES.filter(x => $('g-a' + x).checked), unit: $('g-unit').value, inco: $('g-inco').value, hs: $('g-hs').value, certs: CERTS.filter(x => $('g-c' + x).checked), shelf: digits('g-shelf'), power: $('g-power').value, warranty: digits('g-warranty'), price: digits('f-price'), min: digits('g-min'), few: digits('g-few'), fewPrice: digits('g-fewp'), days: digits('f-days'), text: $('g-text').value, gsm: digits('g-gsm'), sample: digits('g-sample'), photos }); toast(T(l.hid ? 'masked' : 'saved')); go('mine'); },
+  async listing(f) { const l = await api('saveListing', { id: f.dataset.id || undefined, type: $('g-type').value, model: $('g-model').value, fabric: $('g-fabric').value, sizes: $('g-sizes').value, ages: AGES.filter(x => $('g-a' + x).checked), seasons: SEASONS.filter(x => $('g-s' + x).checked), tr: $('g-tr').checked, unit: $('g-unit').value, inco: $('g-inco').value, hs: $('g-hs').value, certs: CERTS.filter(x => $('g-c' + x).checked), shelf: digits('g-shelf'), power: $('g-power').value, warranty: digits('g-warranty'), price: digits('f-price'), min: digits('g-min'), few: digits('g-few'), fewPrice: digits('g-fewp'), days: digits('f-days'), text: $('g-text').value, gsm: digits('g-gsm'), sample: digits('g-sample'), photos }); toast(T(l.hid ? 'masked' : 'saved')); go('mine'); },
   async register() { me = await api('register', { role: $('r-supplier').checked ? 'supplier' : 'buyer', company: $('r-company').value, city: $('r-city').value, name: $('r-name').value, phone: $('r-phone').value, reg: $('r-reg').value, email: $('r-email').value, password: $('r-pass').value, agree: $('r-agree').checked, lang: LANGS[L] }); go(me.role === 'supplier' ? 'mine' : 'market'); },
   async login() { me = await api('login', { email: $('r-email').value, password: $('r-pass').value }); if (me.lang !== LANGS[L]) api('setMe', { lang: LANGS[L] }).catch(() => {}); if (route !== 'login') return show(); go({ admin: 'admin', supplier: 'mine', buyer: 'market' }[me.role]); }, // a mail link opens its page after login
   async review(f) { const v = k => +(f.querySelector(`[name=v-${k}]:checked`)?.value || 0), a = { id: f.dataset.id, q: v('q'), m: v('m'), d: v('d'), text: $('v-text').value }; if (!a.q || !a.m || !a.d) throw { code: 'stars' }; const r = await api('review', a); if (r.hid) $('v-text').value = r.text; toast(T(r.hid ? 'masked' : 'rated')); await show(true); },
@@ -281,7 +284,7 @@ const acts = {
   botUse(b) { const m = chat[+b.dataset.i], el = m.at === route && field4(); if (!el) { go(m.at); return; } el.value = m.draft; flash(el); },
   botOffer(b) { const m = chat[+b.dataset.i]; if (m.at !== route) { go(m.at); return; } if (!document.querySelector('[data-form=offer]')) return; $('f-price').value = m.offer.price; $('f-qty').value = m.offer.qty; $('f-days').value = m.offer.days; sum(); flash($('f-price')); },
   // Links from the home page: the filter is set first, then the link opens the section
-  kind: b => { filter = { ...NONE(), cat: CAT_OF[b.dataset.v], type: b.dataset.v }; }, few: () => { filter = { ...NONE(), cat: 'food', few: true }; },
+  kind: b => { filter = { ...NONE(), cat: CAT_OF[b.dataset.v] || b.dataset.v, type: CAT_OF[b.dataset.v] ? b.dataset.v : '' }; }, few: () => { filter = { ...NONE(), cat: 'food', few: true }; },
   all() { filter.all = true; return refilter(); },
   type(b) { filter.type = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return refilter(); },
   photo: b => { $('main').src = b.dataset.src; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
@@ -303,9 +306,9 @@ document.addEventListener('submit', async e => { e.preventDefault(); const f = e
 let typing, ticket = 0; const refilter = async () => { const my = ++ticket; try { const a = await search(); if (my === ticket && $('grid')) $('grid').innerHTML = cards(a); } catch (e) { toast(says(e)); } };
 document.addEventListener('input', e => { if (e.target.id === 'q') { filter.q = e.target.value; clearTimeout(typing); typing = setTimeout(refilter, 200); } if (/^f-/.test(e.target.id)) sum(); });
 document.addEventListener('change', async e => {
-  const x = e.target; if (['age', 'sort'].includes(x.id)) { filter[x.id] = x.value; refilter(); } if (x.id === 'few') { filter.few = x.checked; refilter(); }
+  const x = e.target; if (['age', 'season', 'sort'].includes(x.id)) { filter[x.id] = x.value; refilter(); } if (x.id === 'few') { filter.few = x.checked; refilter(); }
   if (x.id === 'cat') { const q = filter.q; filter = { ...NONE(), q, cat: x.value, sort: filter.sort }; go('c-' + x.value); }
-  if (x.id === 'g-cat') fit(true);
+  if (x.id === 'g-cat') fit(true); if (x.id === 'g-type') fit();
   if (x.id === 'lang') { L = +x.value; keep('lang', LANGS[L]); if (me) api('setMe', { lang: LANGS[L] }).catch(() => {}); const p = [...photos]; await show(true); photos = p; drawUp(); $('lang').focus(); }
   if (x.id === 'n-mail') { try { await api('setMe', { mail: x.checked }); me.mail = x.checked; toast(T('done1')); } catch (q) { x.checked = !x.checked; toast(says(q)); } }
   if (x.id === 'g-file') { const err = document.querySelector('.err'); err.textContent = T('loading'); try { for (const f of [...x.files].slice(0, 6 - photos.length)) photos.push((await api('photo', await shrink(f))).id); err.textContent = ''; } catch (q) { err.textContent = says(q); } drawUp(); }
