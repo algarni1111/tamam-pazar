@@ -108,7 +108,7 @@ const pages = {
     if (!Object.hasOwn(HELP, side)) side = me?.role === 'buyer' || (!me && !L) ? 'buyer' : 'supplier'; const sup = side === 'supplier', fill = s => s.replace(/\{(\w+)\}/g, (_, k) => `<strong>${T(k)}</strong>`).replace(/\+\d+/g, '<bdi dir="ltr">$&</bdi>');
     return `<article class="wrap legal stack"><div><h1>${T('help')}</h1></div><div class="chips" role="group" aria-label="${T('helpWho')}">${[['supplier', 'helpSup'], ['buyer', 'helpBuy']].map(([k, t]) => `<a href="#help-${k}" ${k === side ? 'aria-current="page"' : ''}>${T(t)}</a>`).join('')}</div>
       <ol class="steps">${pick(HELP[side]).map(([h, ps]) => `<li><div><h2>${h}</h2><ul>${ps.map(p => `<li>${fill(p)}</li>`).join('')}</ul></div></li>`).join('')}</ol>
-      ${sup ? `<section class="need"><h2>${T('helpTips')}</h2><ul>${pick(HELP_TIPS).map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}<section><h2>${T('helpAgain')}</h2><p>${fill(T('helpAgainT'))}</p></section>
+      ${sup ? `<section class="need"><h2>${T('helpTips')}</h2><ul>${pick(HELP_TIPS).map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}<section><h2>${T('helpAgain')}</h2><p>${fill(T('helpAgainT'))}</p></section>${waLink('btn ghost') && `<section class="stack"><p>${T('helpWa')}</p><div>${waLink('btn ghost')}</div></section>`}
       ${me ? (sup && me.role === 'supplier' ? `<div><a class="btn" href="#add">${T('add')}</a></div>` : '') : `<div><a class="btn" href="#join-${side}">${T(sup ? 'joinSup' : 'joinBuyer')}</a></div>`}</article>`;
   },
   rules: () => `<article class="wrap legal stack"><div><h1>${T('rules')}</h1><p>${T('rulesL')}</p></div><section class="ban"><h2>${T('banT')}</h2><ul>${BANNED.map(x => `<li>${pick(x)}</li>`).join('')}</ul></section>
@@ -185,13 +185,16 @@ const state = t => { const m = t.offer.by === t.me; return t.status === 'open' ?
 const line = (e, t, i) => { if (e.k === 'fee') return `${T('evFee')}<div class="note">${when(e.at)}</div>`; const name = e.by === t.me ? T('you') : `<bdi>${esc(nameOf(t.other))}</bdi>`; return (e.k === 'offer' ? `<strong>${T('evOffer')}: ${usd(e.price)} × ${pcs(e.qty, t.snap.unit)}${L ? ', ' : '، '}${days(e.days)}</strong>${e.text ? `<bdi data-tr="${i}">${esc(e.text)}</bdi>` : ''}` : e.k === 'phrase' ? pick(PHRASE_T[e.p]) : e.k === 'say' ? `<bdi data-tr="${i}">${esc(e.text)}</bdi>` : `${name}: ${T(e.k === 'accept' ? 'evAccept' : e.k === 'review' ? 'evReview' : 'evDecline')}`) + `<div class="note">${name}${L ? ', ' : '، '}${when(e.at)}${e.hid ? `<br>${T('masked')}` : ''}</div>`; };
 
 /* ---------- drawing ---------- */
+// The operator's own WhatsApp, from the details saved on the admin page
+let site = null; const loadSite = async () => { try { site = await api('site'); } catch {} };
+const waLink = cls => { const x = Platform.waNo(site?.phone); return x ? `<a class="wa ${cls}" href="https://wa.me/${x}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 20l1.3-4A8.5 8.5 0 1 1 8.5 19z"/></svg><span>${T('wa')} <bdi dir="ltr">+${x}</bdi></span></a>` : ''; };
 const OPEN = ['market', 'c', 'rules', 'help', 'l', 'join', 'login', 'terms', 'privacy'], ROLE = { mine: 'supplier', add: 'supplier', edit: 'supplier', admin: 'admin' };
 function drawHead() {
   document.documentElement.lang = LANGS[L]; document.documentElement.dir = L ? 'ltr' : 'rtl'; document.title = pick(BRAND); $('skip').textContent = T('skip');
   const here = route.split('-')[0], at = { t: 'talks', l: 'market', c: 'market', add: 'mine', edit: 'mine' }[here] || here, links = !me ? ['market', 'help', 'rules'] : me.role === 'admin' ? ['admin', 'market'] : me.role === 'supplier' ? ['mine', 'talks', 'market'] : ['market', 'talks'];
   $('head').innerHTML = `<a class="logo" href="#market"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#0e5a43"/><path d="M5 9l7 5 6 1 9 1M5 24l7-3 6-3 9-2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${pick(BRAND)}</a><nav>${links.map(k => `<a href="#${k}" ${k === at ? 'aria-current="page"' : ''}>${T(k)}${k === 'talks' && me.unread ? `<b>${n(me.unread)}</b>` : ''}</a>`).join('')}</nav>
     <div class="side"><select id="lang" aria-label="${T('lang')}">${NAMES.map((x, i) => `<option value="${i}" ${i === L ? 'selected' : ''}>${x}</option>`).join('')}</select>${me ? `<a class="btn ghost small" href="#account">${T('account')}</a>` : `<a class="btn small" href="#login">${T('login')}</a>`}</div>`;
-  $('foot').innerHTML = `<div class="wrap"><p><strong>${pick(BRAND)}</strong><br>${T('footT')}</p><ul>${Object.keys(CATS).map(c => `<li><a href="#c-${c}">${pick(CAT_T[c])}</a></li>`).join('')}</ul><div class="row"><a href="#help">${T('help')}</a><a href="#rules">${T('rules')}</a><a href="#terms">${T('terms')}</a><a href="#privacy">${T('privacyT')}</a></div></div>`;
+  $('foot').innerHTML = `<div class="wrap"><p><strong>${pick(BRAND)}</strong><br>${T('footT')}</p>${waLink('')}<ul>${Object.keys(CATS).map(c => `<li><a href="#c-${c}">${pick(CAT_T[c])}</a></li>`).join('')}</ul><div class="row"><a href="#help">${T('help')}</a><a href="#rules">${T('rules')}</a><a href="#terms">${T('terms')}</a><a href="#privacy">${T('privacyT')}</a></div></div>`;
   if (globalThis.DEMO) $('bar').innerHTML = `<span>${T('demo')}</span>${[['', 'guest'], ['buyer', 'buyer'], ['supplier', 'supplier'], ['admin', 'op']].map(([r, k]) => `<button data-do="as" data-v="${r}" aria-pressed="${(me?.role || '') === r}">${T(k)}</button>`).join('')}<button class="end" data-do="reset">${T('reset')}</button>`;
 }
 const kinds = c => Object.fromEntries(CATS[c].map(t => [t, TYPE_T[t]]));
@@ -281,7 +284,7 @@ const forms = {
   async register() { me = await api('register', { role: $('r-supplier').checked ? 'supplier' : 'buyer', company: $('r-company').value, city: $('r-city').value, name: $('r-name').value, phone: $('r-phone').value, reg: $('r-reg').value, email: $('r-email').value, password: $('r-pass').value, agree: $('r-agree').checked, lang: LANGS[L] }); go(me.role === 'supplier' ? 'mine' : 'market'); },
   async login() { me = await api('login', { email: $('r-email').value, password: $('r-pass').value }); if (me.lang !== LANGS[L]) api('setMe', { lang: LANGS[L] }).catch(() => {}); if (route !== 'login') return show(); go({ admin: 'admin', supplier: 'mine', buyer: 'market' }[me.role]); }, // a mail link opens its page after login
   async review(f) { const v = k => +(f.querySelector(`[name=v-${k}]:checked`)?.value || 0), a = { id: f.dataset.id, q: v('q'), m: v('m'), d: v('d'), text: $('v-text').value }; if (!a.q || !a.m || !a.d) throw { code: 'stars' }; const r = await api('review', a); if (r.hid) $('v-text').value = r.text; toast(T(r.hid ? 'masked' : 'rated')); await show(true); },
-  async site() { await api('setSite', Object.fromEntries(['name', 'reg', 'city', 'email', 'phone'].map(k => [k, $('s-' + k).value]))); toast(T('done1')); await show(true); },
+  async site() { site = await api('setSite', Object.fromEntries(['name', 'reg', 'city', 'email', 'phone'].map(k => [k, $('s-' + k).value]))); toast(T('done1')); await show(true); },
   async bank() { await api('setBank', { bank: $('k-bank').value, holder: $('k-holder').value, iban: $('k-iban').value }); toast(T('bankOk')); await show(true); },
   async phone() { me.phone = (await api('setMe', { phone: $('n-phone').value })).phone; $('n-phone').value = me.phone; toast(T('phoneOk')); },
   async password(f) { await api('password', { old: $('r-old').value, password: $('r-pass').value }); f.reset(); toast(T('changed')); },
@@ -332,7 +335,7 @@ if (!globalThis.DEMO) setInterval(async () => {
 }, 5000);
 
 const hot = window.claude?.hot;
-async function boot(d) { route = location.hash.slice(1) || 'market'; if (d?.filter) filter = d.filter; try { me = await api('me'); } catch {} await show(); if (d?.route === route) { write(d.f); if (Array.isArray(d.photos)) { photos = d.photos; drawUp(); } sum(); } }
+async function boot(d) { route = location.hash.slice(1) || 'market'; if (d?.filter) filter = d.filter; try { [me] = await Promise.all([api('me'), loadSite()]); } catch {} await show(); if (d?.route === route) { write(d.f); if (Array.isArray(d.photos)) { photos = d.photos; drawUp(); } sum(); } }
 hot?.snapshot?.(() => ({ route, filter, f: read(), photos }));
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data);
 }

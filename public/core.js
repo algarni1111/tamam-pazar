@@ -61,6 +61,8 @@
   }
   // Spaces, Arabic digits, 00 for + and the invisible marks that come with a copied number are all fine
   const phoneNo = v => { v = west(str(v, 60)).replace(/[\s()\-\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/^00/, '+'); return /^\+[1-9]\d{7,14}$/.test(v) ? v : fail('phone'); };
+  // The number as WhatsApp links want it: digits with the country code. A number without one is read as Saudi. '' when it is not a mobile number
+  const waNo = v => { v = west(String(v || '')).replace(/\D/g, '').replace(/^00/, '').replace(/^9660/, '966').replace(/^0?(5\d{8})$/, '966$1'); return /^[1-9]\d{9,14}$/.test(v) ? v : ''; };
   const plain = (v, max, need, names) => { v = str(v, max, need); return mask(v, names).hid ? fail('contact') : v; };
   const free = (v, max, need, names) => { const m = mask(str(v, max, need), names); return m.hid ? { text: m.text, hid: true } : { text: m.text }; };
   // The six digits that are the same in every country. Longer codes are refused: ten digits could be a phone number
@@ -204,6 +206,6 @@
       addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true), name: str(a.name, 80, true), phone: phoneNo(a.phone), reg: str(a.reg, 40), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
     };
   }
-  const out = { Core, RATE, mask, CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, asksFor, TYPES, FABRICS, AGES, SEASONS, PHRASES };
+  const out = { Core, RATE, mask, waNo, CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, asksFor, TYPES, FABRICS, AGES, SEASONS, PHRASES };
   if (typeof module === 'object' && module.exports) module.exports = out; else root.Platform = out;
 })(globalThis);

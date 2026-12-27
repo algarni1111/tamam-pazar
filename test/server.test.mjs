@@ -135,6 +135,11 @@ test('clothes have seasons, and only goods made in Türkiye are accepted', async
   const add = x => sup('saveListing', { ...l, id: undefined, ...x }), gown = await add({ type: 'bridal' }), toy = await add({ type: 'toy', fabric: undefined }); assert.deepEqual([gown.ages, gown.seasons, toy.ages, toy.seasons, toy.fabric], [[], ['summer'], [], [], null]);
   for (const x of [gown, toy]) await sup('setListing', { id: x.id, active: false });
 });
+test('WhatsApp link number', async () => {
+  const { createRequire } = await import('node:module'), { waNo } = createRequire(import.meta.url)('../public/core.js');
+  for (const x of ['0551234567', '551234567', '+966 55 123 4567', '00966551234567', '٠٥٥١٢٣٤٥٦٧', '+966 0551234567', '966-55-123-4567']) assert.equal(waNo(x), '966551234567', x);
+  assert.equal(waNo('+90 555 111 22 33'), '905551112233'); for (const x of ['', null, undefined, '123', 'abc', '0112345']) assert.equal(waNo(x), '', String(x));
+});
 test('contact details are hidden, trade numbers are not', async () => {
   const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');
   for (const x of ['0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);
