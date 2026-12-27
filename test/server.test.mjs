@@ -101,6 +101,11 @@ test('terms and operator details', async () => {
   await op('setSite', { name: 'N', reg: '1', city: 'R', email: 'i@x.co' }); assert.equal((await anon('site')).email, 'i@x.co');
   const { default: vm } = await import('node:vm'), LEGAL = vm.runInNewContext(fs.readFileSync(new URL('../public/legal.js', import.meta.url), 'utf8') + ';LEGAL'); for (const k in LEGAL) assert.deepEqual(LEGAL[k][0].map(x => x[1].length).join(), LEGAL[k][1].map(x => x[1].length).join());
 });
+test('people can change their own phone number', async () => {
+  const old = (await buy('me')).phone; assert.equal((await buy('setMe', { phone: '0551234567' })).error, 'phone'); assert.equal((await buy('me')).phone, old);
+  for (const x of ['+966 55 123 4599', '+٩٦٦٥٥١٢٣٤٥٩٩', '00966551234599', '\u200e+966551234599']) { assert.equal((await buy('setMe', { phone: x })).phone, '+966551234599'); assert.equal((await buy('setMe', { phone: old })).phone, old); }
+  assert.equal((await anon('setMe', { phone: old })).error, 'login');
+});
 test('goods can state fabric weight and sample price', async () => { const l = { ...(await sup('mine'))[0], gsm: '180', sample: '0' }; const r = await sup('saveListing', l); assert.deepEqual([r.gsm, r.sample], [180, 0]); assert.equal((await sup('saveListing', { ...l, gsm: 'x' })).error, 'number'); assert.equal((await sup('saveListing', { ...l, model: 'Sirin Tekstil 5' })).error, 'contact'); });
 test('contact details are hidden, trade numbers are not', async () => {
   const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');

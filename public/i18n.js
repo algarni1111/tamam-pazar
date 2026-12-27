@@ -199,6 +199,8 @@ const TXT = {
   create: ["أنشئ الحساب", "Hesap oluştur"],
   forgot: ["نسيت كلمة المرور؟ تواصل مع إدارة المنصة لتعطيك كلمة مؤقتة.", "Şifrenizi mi unuttunuz? Geçici şifre için yönetime yazın."],
   oldPass: ["كلمة المرور الحالية", "Mevcut şifre"],
+  phoneSave: ["احفظ الرقم", "Numarayı kaydet"],
+  phoneOk: ["حُفظ الرقم", "Numara kaydedildi"],
   change: ["غيّر كلمة المرور", "Şifreyi değiştir"],
   changed: ["تغيّرت كلمة المرور", "Şifre değişti"],
   suppliers: ["الموردون", "Tedarikçiler"],

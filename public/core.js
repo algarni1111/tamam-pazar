@@ -33,6 +33,8 @@
     let out = '', at = 0; for (const [a, z] of cut.sort((x, y) => x[0] - y[0])) { if (z <= at) continue; if (a >= at) out += text.slice(at, a) + '•••'; at = z; }
     return { text: out + text.slice(at), hid: cut.length > 0 };
   }
+  // Spaces, Arabic digits, 00 for + and the invisible marks that come with a copied number are all fine
+  const phoneNo = v => { v = west(str(v, 60)).replace(/[\s()\-\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/^00/, '+'); return /^\+[1-9]\d{7,14}$/.test(v) ? v : fail('phone'); };
   const plain = (v, max, need, names) => { v = str(v, max, need); return mask(v, names).hid ? fail('contact') : v; };
   const free = (v, max, need, names) => { const m = mask(str(v, max, need), names); return m.hid ? { text: m.text, hid: true } : { text: m.text }; };
   const iban = v => { v = String(v || '').replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('SA') && v.length !== 24) || (v.startsWith('TR') && v.length !== 26)) fail('iban'); let r = 0; for (const c of v.slice(4) + v.slice(0, 4)) for (const d of String(parseInt(c, 36))) r = (r * 10 + +d) % 97; return r === 1 ? v : fail('iban'); };
@@ -78,7 +80,7 @@
     const api = {
       /* everyone */
       site: () => db.setting.get('site') || null,
-      setMe(u, a) { active(u); if (a.lang !== undefined) u.lang = pick(a.lang, ['ar', 'tr']); if (a.mail !== undefined) u.mail = a.mail === true; return put('user', u); },
+      setMe(u, a) { active(u); if (a.phone !== undefined) u.phone = phoneNo(a.phone); if (a.lang !== undefined) u.lang = pick(a.lang, ['ar', 'tr']); if (a.mail !== undefined) u.mail = a.mail === true; return put('user', u); },
       market(u, { type = '', age = '', q = '', sort = 'new' } = {}) {
         const words = String(q).slice(0, 80).toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
         const out = [...db.listing.values()].filter(l => live(l) && (!type || l.type === type) && (!age || l.ages.includes(age)))
@@ -163,7 +165,7 @@
       call: (userId, name, args) => { if (!Object.hasOwn(api, name)) fail('missing'); return structuredClone(api[name](userId ? db.user.get(userId) || null : null, args && typeof args === 'object' ? args : {})); },
       user: id => db.user.get(id), talk: id => db.talk.get(id), waiting: () => [...db.user.values()].filter(x => x.status === 'pending').length,
       // Suppliers wait for the operator's approval; buyers start at once
-      addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true), name: str(a.name, 80, true), phone: /^\+[1-9]\d{7,14}$/.test(String(a.phone || '').replace(/[\s()-]/g, '')) ? a.phone.replace(/[\s()-]/g, '') : fail('phone'), reg: str(a.reg, 40), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
+      addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true), name: str(a.name, 80, true), phone: phoneNo(a.phone), reg: str(a.reg, 40), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
     };
   }
   const out = { Core, RATE, mask, TYPES, FABRICS, AGES, PHRASES };
