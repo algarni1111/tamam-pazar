@@ -204,7 +204,7 @@ function drawHead() {
 }
 const kinds = c => Object.fromEntries(CATS[c].map(t => [t, TYPE_T[t]]));
 // The add form asks each section only what fits it. fresh: the person just chose this section
-const UNIT_OF = { textile: 'm', food: 'box', beauty: 'box', build: 'm2', pack: 'box' };
+const UNIT_OF = { textile: 'm', food: 'box', beauty: 'box', build: 'm2' };
 function fit(fresh) {
   const c = $('g-cat')?.value; if (!c) return; const was = $('g-type').value;
   $('g-type').innerHTML = options(kinds(c), was); if (fresh) $('g-unit').value = UNIT_OF[c] || 'pc';

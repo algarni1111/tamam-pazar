@@ -358,7 +358,6 @@ const CAT_T = {
   rug: ["سجاد وكليم", "Halı ve kilim", "سجاد يدوي وآلي، وكليم وسجاد صلاة.", "El ve makine halısı, kilim ve seccade."],
   food: ["أغذية ومشروبات", "Gıda ve içecek", "زيوت ومكسرات وحلويات ومعلبات، بالجملة أو بكميات صغيرة.", "Yağ, kuruyemiş, tatlı ve konserve. Toptan veya küçük miktar."],
   beauty: ["عناية وتجميل", "Kozmetik ve bakım", "عطور وصابون ومستحضرات للبشرة والشعر.", "Parfüm, sabun, cilt ve saç bakımı."],
-  electronics: ["إلكترونيات", "Elektronik", "صوتيات وكاميرات وإضاءة وملحقات الجوال والكمبيوتر.", "Ses, kamera, aydınlatma, telefon ve bilgisayar aksesuarı."],
   appliance: ["أجهزة منزلية", "Ev aletleri", "تبريد وغسيل وطبخ وتكييف وأجهزة صغيرة.", "Soğutma, yıkama, pişirme, klima ve küçük aletler."],
   kitchen: ["مطبخ وأدوات منزلية", "Mutfak ve ev gereçleri", "أواني الطبخ والتقديم والحفظ والتنظيف.", "Pişirme, sofra, saklama ve temizlik gereçleri."],
   furniture: ["أثاث وديكور", "Mobilya ve dekor", "كنب وغرف نوم ومكاتب وإضاءة.", "Koltuk, yatak odası, ofis mobilyası ve aydınlatma."],
@@ -366,7 +365,6 @@ const CAT_T = {
   machine: ["معدات وآلات", "Makine ve ekipman", "خطوط إنتاج وتعبئة ومعدات مطاعم وزراعة.", "Üretim ve dolum hatları, restoran ve tarım ekipmanı."],
   auto: ["قطع سيارات", "Oto yedek parça", "قطع غيار وفلاتر وإطارات وعناية بالسيارة.", "Yedek parça, filtre, lastik ve araç bakımı."],
   sport: ["رياضة ورحلات", "Spor ve kamp", "أجهزة رياضية وكرات ومستلزمات تخييم.", "Spor aletleri, top ve kamp malzemeleri."],
-  pack: ["تغليف وتجهيز متاجر", "Ambalaj ve mağaza", "كراتين وأكياس وأكواب ورفوف عرض.", "Kutu, poşet, bardak ve teşhir rafları."],
 };
 const TYPE_T = {
   kidParty: ["فساتين أفراح وأعياد", "Çocuk abiye ve bayramlık"], kidPj: ["بجايم أطفال", "Çocuk pijama"], kidDress: ["فساتين بنات", "Kız çocuk elbise"], kidSet: ["أطقم أطفال", "Çocuk takım"], kidTee: ["تيشيرتات أطفال", "Çocuk tişört"], kidPants: ["بناطيل أطفال", "Çocuk pantolon"], kidJacket: ["جاكيتات أطفال", "Çocuk mont ve ceket"], kidKnit: ["ملابس أطفال محبوكة", "Çocuk triko"], kidUniform: ["ملابس مدرسية", "Okul kıyafeti"], kidWear: ["ملابس أطفال أخرى", "Diğer çocuk giyim"], kidShoes: ["أحذية أطفال", "Çocuk ayakkabı"],
@@ -416,7 +414,7 @@ const FAMOUS = {
   bridal: ["فساتين زفاف", "Gelinlik", "إزمير", "İzmir"], kids: ["ملابس أطفال", "Çocuk giyim", "بورصة", "Bursa"], nuts: ["بندق", "Fındık", "غيرسون", "Giresun"], sweets: ["بقلاوة وحلقوم", "Baklava ve lokum", "غازي عنتاب", "Gaziantep"], oil: ["زيت زيتون", "Zeytinyağı", "أيفاليك", "Ayvalık"], carpet: ["سجاد", "Halı", "أوشاك", "Uşak"],
   towel: ["مناشف قطن", "Pamuk havlu", "دنيزلي", "Denizli"], pants: ["جينز", "Kot", "إسطنبول", "İstanbul"], marble: ["رخام", "Mermer", "أفيون", "Afyon"], cookware: ["نحاسيات", "Bakır işi", "غازي عنتاب", "Gaziantep"],
 };
-const CAT_NEED = { fashion: ['saber', 'origin', 'newOnly'], textile: ['saber', 'origin'], rug: ['saber', 'origin'], food: ['sfdaFood', 'halal', 'label'], beauty: ['sfdaCos', 'label'], appliance: ['saber', 'cst', 'power', 'origin'], kitchen: ['saber', 'origin'], furniture: ['saber', 'origin'], build: ['saber', 'origin'], machine: ['saber', 'power', 'origin'], auto: ['saber', 'newTire', 'origin'], kids: ['saber', 'origin', 'newOnly'], sport: ['saber', 'origin'], pack: ['saber', 'origin'] };
+const CAT_NEED = { fashion: ['saber', 'origin', 'newOnly'], textile: ['saber', 'origin'], rug: ['saber', 'origin'], food: ['sfdaFood', 'halal', 'label'], beauty: ['sfdaCos', 'label'], appliance: ['saber', 'cst', 'power', 'origin'], kitchen: ['saber', 'origin'], furniture: ['saber', 'origin'], build: ['saber', 'origin'], machine: ['saber', 'power', 'origin'], auto: ['saber', 'newTire', 'origin'], kids: ['saber', 'origin', 'newOnly'], sport: ['saber', 'origin'] };
 const SEASON_T = { summer: ["صيف", "Yaz"], winter: ["شتاء", "Kış"], spring: ["ربيع", "İlkbahar"], autumn: ["خريف", "Sonbahar"] };
 const BANNED = [
   ["أي بضاعة لم تُصنع في تركيا", "Türkiye'de üretilmemiş ürünler"],

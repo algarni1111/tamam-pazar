@@ -17,10 +17,10 @@
     machine: ['foodline', 'packline', 'textline', 'metal', 'farm', 'machineX'],
     auto: ['part', 'filter', 'tire', 'carcare', 'autoX'],
     sport: ['gym', 'camp', 'ball', 'sportX'],
-    pack: ['box', 'sack', 'cup', 'shop', 'packX'],
   };
   const TYPES = Object.values(CATS).flat(), CAT_OF = Object.fromEntries(Object.entries(CATS).flatMap(([c, a]) => a.map(t => [t, c])));
   for (const t of ['mobile', 'audio', 'computer', 'camera', 'electronicsX']) CAT_OF[t] = 'appliance'; // no longer offered; goods saved earlier keep showing
+  for (const t of ['box', 'sack', 'cup', 'shop', 'packX']) CAT_OF[t] = 'kitchen'; // the same for packaging
   const UNITS = ['pc', 'set', 'pair', 'box', 'kg', 'ton', 'l', 'm', 'm2', 'roll', 'pallet'];
   const INCO = ['EXW', 'FOB', 'CIF', 'DDP'];   // what the price covers (Incoterms)
   const CERTS = ['saber', 'sfda', 'halal', 'cst', 'ce', 'iso', 'oeko', 'lab'];
