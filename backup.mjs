@@ -36,6 +36,11 @@ function config(env) {
   const v = NAMES.map(k => got.get(k) || ''), missing = NAMES.filter(k => !got.has(k)), empty = NAMES.filter(k => got.get(k) === '');
   if (missing.length || empty.length) return { problem: [missing.length && 'missing ' + missing.join(', '), empty.length && 'empty ' + empty.join(', ')].filter(Boolean).join('; ') };
   const url = v[0].replace(/\/+$/, ''); if (!/^(https:\/\/[^/?#\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/[^/?#\s]+$/.test(url)) return { problem: 'BACKUP_URL should look like https://ACCOUNT.r2.cloudflarestorage.com/BUCKET' };
+  // R2 answers a wrong kind of key with a bare 400, so name the setting here. Lengths only, never the value
+  if (new URL(url).hostname.endsWith('.r2.cloudflarestorage.com')) {
+    const bad = [['BACKUP_ID', v[1], 32, 'Access Key ID'], ['BACKUP_SECRET', v[2], 64, 'Secret Access Key']].filter(([, x, n]) => x.length !== n || /[^0-9a-f]/i.test(x));
+    if (bad.length) return { problem: bad.map(([k, x, n, what]) => `${k} should be the ${what}: ${n} characters 0-9 a-f, it has ${x.length}`).join('; ') };
+  }
   if (v[3].length < 20) return { problem: 'BACKUP_PASSWORD needs at least 20 characters' };
   return { on: true, url, id: v[1], secret: v[2], pw: v[3] };
 }

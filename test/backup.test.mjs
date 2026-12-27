@@ -51,5 +51,9 @@ test('old copies go, and deleted photos go after them', async t => {
 test('half-finished settings are reported, not used', () => {
   const of = e => Backup({ sql: new DatabaseSync(':memory:'), data: '', env: e }).state(); assert.equal(of({}).on, false); assert.match(of({ PATH: 'x' }).problem, /no BACKUP_/);
   assert.equal(of({ ...env, BACKUP_SECRET: ' ' }).problem, 'empty BACKUP_SECRET'); assert.equal(of({ BACKUP_ID: 'x', BACKUP_URL: '' }).problem, 'missing BACKUP_SECRET, BACKUP_PASSWORD; empty BACKUP_URL');
+  const r2 = { ...env, BACKUP_URL: 'https://acc.r2.cloudflarestorage.com/bucket', BACKUP_ID: 'a1'.repeat(16), BACKUP_SECRET: 'b2'.repeat(32) };
+  assert.ok(of(r2).on);
+  assert.equal(of({ ...r2, BACKUP_ID: 'Zk_'.repeat(13) }).problem, 'BACKUP_ID should be the Access Key ID: 32 characters 0-9 a-f, it has 39');
+  assert.match(of({ ...r2, BACKUP_ID: r2.BACKUP_SECRET, BACKUP_SECRET: r2.BACKUP_ID }).problem, /BACKUP_ID.*has 64; BACKUP_SECRET.*has 32$/);
   assert.ok(of(Object.fromEntries(Object.entries(env).map(([k, v]) => [`\u200f${k} `, `\u200e"${v}" `]))).on, 'pasted marks were not ignored'); assert.match(of({ ...env, BACKUP_PASSWORD: 'short' }).problem, /20/); assert.match(of({ ...env, BACKUP_URL: 'http://example.com/b' }).problem, /https/);
 });
