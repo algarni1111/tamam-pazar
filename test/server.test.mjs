@@ -119,3 +119,22 @@ test('blocking, passwords, request checks', async () => {
   assert.equal((await fetch(base + '/api/market', { method: 'POST', body: '{}' })).status, 415); assert.equal((await fetch(base + '/api/market', { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' }, body: '{}' })).status, 403);
   assert.equal((await fetch(base + '/..%2fserver.mjs')).status, 404); assert.equal((await fetch(base + '/photo/' + photo)).headers.get('content-type'), 'image/png'); assert.equal((await anon('constructor')).error, 'missing');
 });
+test('login limits count wrong passwords, per visitor', async () => {
+  Object.assign(process.env, { TRUST_PROXY: '1', RAILWAY_PROJECT_ID: 'x' });
+  try {
+    const go = async (n, ip, a, h = {}) => { const r = await fetch(`${base}/api/${n}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': ip, ...h }, body: JSON.stringify(a) }); return (await r.json())?.error || 'in'; };
+    const good = { email: 'op@x.co', password: 'operator-pass-1' }, bad = { ...good, password: 'nope' }, times = async (n, f) => { const out = []; for (let i = 0; i < n; i++) out.push(await f(i)); return out; };
+    assert.ok((await times(35, () => go('login', '1.1.1.1', good))).every(x => x === 'in'), 'signing in used up the limit');
+    // a new X-Forwarded-For each time does not get round it
+    assert.deepEqual(await times(11, i => go('login', '2.2.2.2', bad, { 'x-forwarded-for': `9.9.9.${i}` })), [...Array(10).fill('wrong'), 'busy']);
+    assert.equal(await go('login', '1.1.1.1', good), 'in', 'a stranger locked the owner out');
+    assert.equal((await times(31, i => go('login', '3.3.3.3', { email: `u${i}@x.co`, password: 'nope' }))).at(-1), 'busy');
+    // many addresses against one account
+    assert.equal((await times(101, i => go('login', `4.4.4.${i}`, { email: 'one@x.co', password: 'nope' }))).at(-1), 'busy');
+    const reg = i => ({ ...P, role: 'buyer', company: 'محل', phone: '+966551230000', email: `n${i}@x.co` });
+    assert.ok((await times(15, i => go('register', '5.5.5.5', { ...reg(i), phone: '05' }))).every(x => x === 'phone'));
+    assert.deepEqual(await times(11, i => go('register', '5.5.5.5', reg(i))), [...Array(10).fill('in'), 'busy']);
+    delete process.env.RAILWAY_PROJECT_ID; // elsewhere: the entry the proxy added last
+    assert.equal((await times(11, i => go('login', `8.8.8.${i}`, { ...bad, email: 'z@x.co' }, { 'x-forwarded-for': `9.9.9.${i}, 6.6.6.6` }))).at(-1), 'busy');
+  } finally { delete process.env.TRUST_PROXY; delete process.env.RAILWAY_PROJECT_ID; }
+});

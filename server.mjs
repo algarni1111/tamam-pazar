@@ -60,6 +60,9 @@ if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD && !Q.login.get(email(env.ADMIN_EMAIL)
 // Fixed-window counters, per address
 const hits = new Map(); setInterval(() => { hits.clear(); Q.old.run(Date.now()); }, 15 * 6e4).unref();
 const limit = (key, max, code = 'busy') => { const n = (hits.get(key) || 0) + 1; hits.set(key, n); if (n > max) fail(code, 429); };
+const refund = (...keys) => keys.forEach(k => hits.has(k) && hits.set(k, Math.max(0, hits.get(k) - 1))); // the attempt went well, so it does not count
+// Visitor's address. Railway's edge sets X-Real-IP itself, and the order of its X-Forwarded-For entries is not fixed
+const address = req => { const h = req.headers, via = env.TRUST_PROXY === '1' && (env.RAILWAY_PROJECT_ID ? h['x-real-ip'] : String(h['x-forwarded-for'] || '').split(',').pop()); return String(via || '').trim() || req.socket.remoteAddress; };
 const body = (req, max) => new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(Object.assign(new Error('big'), { code: 'big', status: 413 })); req.pause(); } else c.push(d); }).on('end', () => ok(Buffer.concat(c))).on('error', no); });
 const kind = b => b.subarray(0, 3).toString('hex') === 'ffd8ff' ? 'image/jpeg' : b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' ? 'image/png' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : fail('photo');
 const cookie = (v, age) => `sid=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`;
@@ -80,12 +83,14 @@ async function api(name, req, res, uid, token, ip) {
   if (!/^application\/json/.test(req.headers['content-type'] || '')) fail('type', 415);
   let a; try { a = JSON.parse(await body(req, 64 * 1024) || '{}'); } catch (e) { if (e.status) throw e; fail('type'); }
   if (name === 'register') {
-    limit('r' + ip, 10); const m = email(a.email), h = await hash(password(a.password)); if (Q.login.get(m)) fail('used');
-    const u = core.addUser(a); Q.addLogin.run(m, u.id, h); start(res, u.id); return meOut(u.id);
+    limit('r' + ip, 60); const m = email(a.email), h = await hash(password(a.password)); if (Q.login.get(m)) fail('used');
+    limit('n' + ip, 10); let u; try { u = core.addUser(a); } catch (e) { refund('n' + ip); throw e; } // a form with a mistake is not a new account
+    Q.addLogin.run(m, u.id, h); start(res, u.id); return meOut(u.id);
   }
   if (name === 'login') {
-    const m = email(a.email); limit('l' + ip, 30); limit('m' + m, 10); const row = Q.login.get(m), ok = await same(String(a.password || '').slice(0, 200), row?.hash || decoy);
-    if (!row || !ok) fail('wrong', 401); start(res, row.user); return meOut(row.user);
+    // Wrong passwords count per visitor, so a stranger cannot lock the owner out. 'm' stops guessing from many addresses
+    const m = email(a.email), one = `m${m}|${ip}`; limit('a' + ip, 300); limit('l' + ip, 30); limit(one, 10); limit('m' + m, 100); const row = Q.login.get(m), ok = await same(String(a.password || '').slice(0, 200), row?.hash || decoy);
+    if (!row || !ok) fail('wrong', 401); refund('l' + ip, one, 'm' + m); start(res, row.user); return meOut(row.user);
   }
   if (name === 'logout') { if (token) Q.delSess.run(sha(token)); res.setHeader('set-cookie', cookie('', 0)); return null; }
   if (name === 'password') { if (!uid) fail('login', 401); limit('w' + uid, 10); const m = Q.emails.all().find(x => x.user === uid).email; if (!await same(String(a.old || '').slice(0, 200), Q.login.get(m).hash)) fail('wrong'); Q.setHash.run(await hash(password(a.password)), uid); Q.delAll.run(uid); start(res, uid); return true; }
@@ -113,7 +118,7 @@ async function api(name, req, res, uid, token, ip) {
 
 export const server = http.createServer(async (req, res) => {
   for (const k in HEAD) res.setHeader(k, HEAD[k]);
-  const url = req.url.split('?')[0], ip = env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() : req.socket.remoteAddress;
+  const url = req.url.split('?')[0], ip = address(req);
   const token = /(?:^|;\s*)sid=([0-9a-f]{64})/.exec(req.headers.cookie || '')?.[1], uid = token && Q.sess.get(sha(token), Date.now())?.user;
   try {
     if (url.startsWith('/api/')) {
