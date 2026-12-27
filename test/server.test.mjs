@@ -64,7 +64,7 @@ test('negotiation', async () => {
   t = await buy('accept', { id: T, i: 2 }); assert.equal(t.status, 'deal'); assert.equal(t.contact, undefined); assert.deepEqual(t.fee, { paid: false });
   // commission: supplier sees the amount and the bank account, contacts open only when the operator confirms
   assert.equal((await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7518' })).error, 'iban'); assert.equal((await sup('setBank', {})).error, 'role');
-  await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7519' }); let f = await sup('talk', { id: T }); assert.equal(f.fee.amount, 31.68); assert.equal(f.fee.bank.iban, 'SA0380000000608010167519'); assert.equal(f.contact, undefined);
+  await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7519' }); let f = await sup('talk', { id: T }); assert.equal(f.fee.amount, 26.4); assert.equal(f.fee.bank.iban, 'SA0380000000608010167519'); assert.equal(f.contact, undefined);
   assert.equal((await sup('feePaid', { id: T })).error, 'role'); assert.equal((await buy('feePaid', { id: T })).error, 'role'); assert.equal(await op('feePaid', { id: T }), true); await op('feePaid', { id: T });
   t = await buy('talk', { id: T }); assert.equal(t.ev.filter(e => e.k === 'fee').length, 1); assert.equal(t.contact.phone, '+905551112233'); assert.equal((await sup('talk', { id: T })).contact.phone, '+966551234567'); assert.equal(t.contact.company, 'Sirin Tekstil'); assert.equal((await buy('market'))[0].supplier.company, 'Sirin Tekstil'); assert.equal((await buy2('market'))[0].supplier.company, undefined);
   // ratings: only the buyer of a completed deal, one per deal, operator can hide
@@ -93,7 +93,7 @@ test('email alerts', async () => {
   // Deletion on request
   const id = (await op('overview')).users.find(u => u.company === 'B2').id; await buy2('say', { id: T2, text: 'secret words' }); assert.equal((await buy('erase', { id })).error, 'role'); assert.equal(await op('erase', { id }), true);
   assert.equal(await buy2('me'), null); assert.equal((await buy2('login', { email: 'b2@x.co', password: P.password })).error, 'wrong'); const t2 = await sup('talk', { id: T2 }); assert.equal(t2.status, 'closed'); assert.ok(!JSON.stringify(t2).includes('secret')); assert.ok(!(await op('overview')).users.some(u => u.id === id));
-  const T3 = (await buy('open', { listing: L, price: 6, qty: 60 })).id; await sup('accept', { id: T3, i: 0 }); await got('b@x.co', /وافق المورّد/, T3); assert.ok((await got('s@x.co', /komisyon/, T3)).text.includes('$10.80')); await got('op@x.co', /صفقة جديدة/, T3.slice(0, 8)); const sid = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil').id; assert.equal((await op('erase', { id: sid })).error, 'owes'); await op('feePaid', { id: T3 });
+  const T3 = (await buy('open', { listing: L, price: 6, qty: 60 })).id; await sup('accept', { id: T3, i: 0 }); await got('b@x.co', /وافق المورّد/, T3); assert.ok((await got('s@x.co', /komisyon/, T3)).text.includes('$9')); await got('op@x.co', /صفقة جديدة/, T3.slice(0, 8)); const sid = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil').id; assert.equal((await op('erase', { id: sid })).error, 'owes'); await op('feePaid', { id: T3 });
   const all = JSON.stringify(mails); for (const x of ['WhatsApp', 'pamuk', 'secret', '+966', '+90', 'Sirin', 'SA03']) assert.ok(!all.includes(x), x + ' leaked into a mail');
 });
 test('terms and operator details', async () => {
@@ -134,6 +134,10 @@ test('clothes have seasons, and only goods made in Türkiye are accepted', async
   await sup('saveListing', { ...l, seasons: [] }); assert.equal(await find({ season: 'winter' }), true); await sup('saveListing', l);
   const add = x => sup('saveListing', { ...l, id: undefined, ...x }), gown = await add({ type: 'bridal' }), toy = await add({ type: 'toy', fabric: undefined }); assert.deepEqual([gown.ages, gown.seasons, toy.ages, toy.seasons, toy.fabric], [[], ['summer'], [], [], null]);
   for (const x of [gown, toy]) await sup('setListing', { id: x.id, active: false });
+});
+test('every text names the commission the code charges', async () => {
+  const { createRequire } = await import('node:module'), { readFileSync } = await import('node:fs'), { RATE } = createRequire(import.meta.url)('../public/core.js'); assert.equal(RATE, .025);
+  for (const f of ['public/i18n.js', 'public/help.js', 'public/legal.js', 'public/app.js', 'bot.js']) { const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.doesNotMatch(s, /%3(?![\dA-F])|(?<![\d.])3%/, f); if (f !== 'public/app.js') assert.match(s, /2\.5%/, f); }
 });
 test('WhatsApp link number', async () => {
   const { createRequire } = await import('node:module'), { waNo } = createRequire(import.meta.url)('../public/core.js');

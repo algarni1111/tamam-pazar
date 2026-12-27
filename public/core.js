@@ -37,7 +37,7 @@
   const opt = (v, ...r) => v === undefined || v === null || String(v).trim() === '' ? null : num(v, ...r);
   const pick = (v, list) => list.includes(v) ? v : fail('choice');
 
-  const RATE = .03;   // the platform's commission, paid by the supplier
+  const RATE = .025;   // the platform's commission, paid by the supplier
 
   /* Phone numbers, emails, links and handles inside free text become ••• */
   const west = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));

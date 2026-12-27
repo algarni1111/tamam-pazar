@@ -1,6 +1,6 @@
 // نسخة تجربة: المنصة نفسها وقواعدها نفسها، لكن البيانات في متصفح الزائر فقط.
 globalThis.DEMO = (() => {
-  const KEY = 'pf.demo8', H = 36e5, t0 = Date.now();
+  const KEY = 'pf.demo9', H = 36e5, t0 = Date.now();
   const u = (id, role, company, city, name, phone, status = 'ok', reg = '') => ({ id, role, company, city, name, phone, status, reg, created: t0 - 90 * 24 * H });
   const l = (id, sup, type, model, fabric, ages, sizes, price, min, days, photos, text, i) => ({ id, sup, type, model, fabric, ages, sizes, price, min, days, photos, text, gsm: [180, 320, 160, 190, 210, 280, 170, 350, 340][i - 1], sample: [5, null, 0, 6, 4, 10, null, 5, null][i - 1], active: true, hidden: false, created: t0 - i * 9 * H });
   const o = (by, h, price, qty, days, text = '') => ({ k: 'offer', by, at: t0 - h * H, price, qty, days, text });
@@ -16,12 +16,12 @@ globalThis.DEMO = (() => {
       g(14, 's5', 'table', 'box', 'İnce Belli 6', '24 × 6 adet', 42, 80, 12, 'FOB'), g(15, 's5', 'carpet', 'pc', 'Uşak 160', '160 × 230 cm', 48, 60, 20, 'FOB'), g(16, 's4', 'sweets', 'box', 'Lokum Fıstıklı', '20 × 500 g', 64, 50, 10, 'FOB', { certs: ['halal'], few: 5, fewPrice: 74, shelf: 9 }), g(17, 's5', 'towel', 'pc', 'Hamam 90', '90 × 170 cm', 3.9, 300, 15, 'EXW', { fabric: 'cotton', gsm: 320, certs: ['oeko'] }),
       g(18, 's2', 'bridal', 'pc', 'İnci 12', '36-38-40-42-44', 240, 5, 45, 'EXW', { sample: null, created: t0 - H / 2, text: 'Dantel ve tül, inci işlemeli.' }), g(19, 's2', 'evening', 'pc', 'Safir 7', '36-38-40-42-44', 62, 20, 30, 'EXW', { created: t0 - H / 3 })];
     const S = { g1: ['spring', 'summer'], g3: ['summer'], g4: ['summer'], g6: ['winter', 'autumn'], g7: ['winter'], g8: ['winter', 'autumn'] }; for (const x of listing) Object.assign(x, { tr: true, seasons: S[x.id] || [] });
-    const done = (id, L, b, h, price, qty) => ({ fee: { rate: .03, amount: Math.round(price * qty * 3) / 100, paid: true, at: t0 - (h - 9) * H }, ...talk(id, L, b, 'deal', [o('buyer', h, price, qty, L.days), { k: 'accept', i: 0, by: 'sup', at: t0 - (h - 5) * H }, { k: 'fee', by: 'admin', at: t0 - (h - 9) * H }], { buyer: 3, sup: 3 }) });
+    const done = (id, L, b, h, price, qty) => ({ fee: { rate: .025, amount: Math.round(price * qty * 2.5) / 100, paid: true, at: t0 - (h - 9) * H }, ...talk(id, L, b, 'deal', [o('buyer', h, price, qty, L.days), { k: 'accept', i: 0, by: 'sup', at: t0 - (h - 5) * H }, { k: 'fee', by: 'admin', at: t0 - (h - 9) * H }], { buyer: 3, sup: 3 }) });
     const rev = (id, L, buyer, h, qty, q, m, d, text) => ({ id, listing: L.id, sup: L.sup, buyer, model: L.model, type: L.type, qty, q, m, d, text, hidden: false, at: t0 - h * H });
     return { user, listing, review: [rev('t5', listing[0], 'b2', 200, 150, 5, 5, 4, 'القماش ممتاز والخياطة نظيفة. تأخر التجهيز يومين.'), rev('t7', listing[3], 'b2', 400, 80, 4, 3, 5, 'الخامة جيدة، لكن اللون أغمق قليلًا من الصورة.')], setting: [{ id: 'bank', bank: 'بنك المثال', holder: 'صاحب المنصة (مثال)', iban: 'SA0000000000000000000000' }, { id: 'site', name: 'منشأة المثال', reg: '0000000000', city: 'الرياض (مثال)', email: 'info@example.com', phone: '' }], talk: [
       talk('t1', listing[0], 'b1', 'open', [o('buyer', 30, 7.2, 120, 21, 'أحتاجها قبل رمضان إن أمكن'), { k: 'phrase', p: 'sample', by: 'buyer', at: t0 - 29.8 * H }, { k: 'phrase', p: 'yes', by: 'sup', at: t0 - 26 * H }, { k: 'say', text: 'Kumaş %100 pamuk, astarı da pamuklu. 200 adet alırsanız iki deseni karıştırabiliriz.', by: 'sup', at: t0 - 25.95 * H }, o('sup', 25.9, 9, 120, 18), o('buyer', 20, 7.9, 200, 18), o('sup', 3, 8.6, 200, 18)], { buyer: 6, sup: 7 }),
       talk('t2', listing[5], 'b1', 'open', [o('buyer', 5, 9.5, 100, 30)], { buyer: 1, sup: 0 }),
-      { fee: { rate: .03, amount: 37.2, paid: false }, ...talk('t3', listing[2], 'b2', 'deal', [o('buyer', 80, 2.9, 300, 14), o('sup', 76, 3.2, 300, 14), o('buyer', 60, 3.1, 400, 14), { k: 'accept', i: 2, by: 'sup', at: t0 - 55 * H }], { buyer: 4, sup: 4 }) },
+      { fee: { rate: .025, amount: 31, paid: false }, ...talk('t3', listing[2], 'b2', 'deal', [o('buyer', 80, 2.9, 300, 14), o('sup', 76, 3.2, 300, 14), o('buyer', 60, 3.1, 400, 14), { k: 'accept', i: 2, by: 'sup', at: t0 - 55 * H }], { buyer: 4, sup: 4 }) },
       done('t5', listing[0], 'b2', 900, 8.7, 150), done('t6', listing[1], 'b1', 800, 7.1, 150), done('t7', listing[3], 'b2', 1100, 8.4, 80),
       talk('t4', listing[3], 'b2', 'closed', [o('buyer', 120, 6, 60, 15), o('sup', 118, 8.7, 80, 20), { k: 'decline', by: 'buyer', at: t0 - 110 * H }], { buyer: 3, sup: 3 })] };
   }
