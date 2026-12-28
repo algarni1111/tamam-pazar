@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite'; import { createRequire } from 'node:module';
 const { Core } = createRequire(import.meta.url)('./public/core.js'), Bot = createRequire(import.meta.url)('./bot.js');
-import { Mail } from './mail.mjs'; import { Telegram } from './telegram.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm';
+import { Mail } from './mail.mjs'; import { Telegram } from './telegram.mjs'; import { Pages } from './pages.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm';
 
 const env = process.env, here = import.meta.dirname, data = path.resolve(env.DATA_DIR || path.join(here, 'data')), pub = path.join(here, 'public');
 const secure = env.NODE_ENV === 'production', DAY = 864e5;
@@ -43,7 +43,7 @@ const trCache = { get: k => { const r = Q.getTr.get(sha(k)); return r && JSON.pa
 let mail; const newId = () => randomBytes(9).toString('hex');
 const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review', 'wish'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
 const emailOf = id => Q.emailOf.get(id)?.email;
-const { TYPE_T: TYPE, UNIT_T: UNIT } = vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';({ TYPE_T, UNIT_T })');
+const { TYPE_T: TYPE, UNIT_T: UNIT, NEED_T: NEED, CAT_NEED, BRAND } = vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';({ TYPE_T, UNIT_T, NEED_T, CAT_NEED, BRAND })');
 mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE });
 // The channel sees what a visitor sees
 const guest = (n, a) => core.call(null, n, a), telegram = Telegram({ sql, env, TYPE, UNIT, open: () => guest('wishes'), wish: id => { try { return guest('wish', { id }); } catch { return null; } }, translate: async id => claude && (await Bot.translate({ wish: id, lang: 'tr' }, guest, ask, trCache))[0]?.text });
@@ -77,6 +77,7 @@ const start = (res, user) => { const t = randomBytes(32).toString('hex'); Q.addS
 
 const files = Object.fromEntries(fs.readdirSync(pub, { recursive: true }).filter(f => fs.statSync(path.join(pub, f)).isFile()).map(f => ['/' + f.replaceAll('\\', '/'), path.join(pub, f)]));
 files['/'] = files['/index.html'];
+const landing = Pages({ index: fs.readFileSync(files['/'], 'utf8'), market: a => guest('market', a), TYPE, UNIT, NEED, CAT_NEED, BRAND });
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'", ...(secure && { 'strict-transport-security': 'max-age=31536000' }) };
 
@@ -137,6 +138,7 @@ export const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(out ?? null)); return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('type', 405);
+    const made = landing(url); if (made) { res.writeHead(200, { 'content-type': made.type, 'cache-control': 'no-cache' }).end(req.method === 'HEAD' ? undefined : made.body); return; }
     const id = /^\/photo\/([0-9a-f]{18})$/.exec(url)?.[1], p = id && Q.photo.get(id), f = p ? path.join(data, 'photos', id) : files[url];
     if (!f) { res.writeHead(404).end('Not found'); return; }
     res.writeHead(200, { 'content-type': p ? p.type : TYPES[f.split('.').pop()] || 'application/octet-stream', 'cache-control': p ? 'public, max-age=31536000, immutable' : /\.(webp|jpg)$/.test(f) ? 'public, max-age=604800' : 'no-cache' });

@@ -152,7 +152,7 @@ test('clothes have seasons, and only goods made in Türkiye are accepted', async
 });
 test('every text names the commission the code charges', async () => {
   const { createRequire } = await import('node:module'), { readFileSync } = await import('node:fs'), { RATE } = createRequire(import.meta.url)('../public/core.js'); assert.equal(RATE, .025);
-  for (const f of ['public/i18n.js', 'public/help.js', 'public/legal.js', 'public/app.js', 'bot.js']) { const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.doesNotMatch(s, /%3(?![\dA-F])|(?<![\d.])3%/, f); if (f !== 'public/app.js') assert.match(s, /2\.5%/, f); }
+  for (const f of ['public/i18n.js', 'public/help.js', 'public/legal.js', 'public/app.js', 'bot.js', 'pages.mjs']) { const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.doesNotMatch(s, /%3(?![\dA-F])|(?<![\d.])3%/, f); if (f !== 'public/app.js') assert.match(s, /2\.5%/, f); }
 });
 test('WhatsApp link number', async () => {
   const { createRequire } = await import('node:module'), { waNo } = createRequire(import.meta.url)('../public/core.js');
@@ -164,6 +164,19 @@ test('contact details are hidden, trade numbers are not', async () => {
   for (const x of ['0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);
   assert.equal(mask('اتصل ٠٥٥١٢٣٤٥٦٧ الآن').text, 'اتصل ••• الآن');
   for (const x of ['3-4-5-6-7-8-9-10-11-12', '0/3-3/6-6/9-9/12', '0-3-6-9-12', '200 adet 8.50 dolar, 18 gün', '500 600 700', '50 100 200 300', '1,250,000', '2026-12-27', '27/12/2026', '8,50 9,00 9,50', '%100 pamuk', '1000 قطعة بسعر 7.25', '2-4-6-8-10-12-14-16', '104-110-116-122-128', 'النموذج 214.الجديد']) assert.equal(mask(x).text, x);
+});
+test('search pages', async () => {
+  const get = async p => { const r = await fetch(base + p); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; }, { paths } = await import('../pages.mjs'), titles = new Set();
+  const map = await get('/sitemap.xml'), home = await get('/'); assert.match(map.type, /xml/); assert.match((await get('/robots.txt')).text, /Sitemap: https:\/\/tamampazar\.com\/sitemap\.xml/);
+  assert.deepEqual([...map.text.matchAll(/<loc>https:\/\/tamampazar\.com(.*?)<\/loc>/g)].map(m => m[1]), ['/', ...paths]); assert.match(home.text, /rel="canonical" href="https:\/\/tamampazar\.com\/"/);
+  const i18n = fs.readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8'); assert.deepEqual(new Function(i18n + ';return Object.keys(LANDING)')().map(k => '/' + k), paths);
+  const goods = await anon('market', { cat: 'kids' }); assert.ok(goods.length);
+  for (const p of paths) {
+    const { status, type, text } = await get(p); assert.equal(status, 200); assert.match(type, /html/); assert.doesNotMatch(text, /undefined|NaN|\[object|<script/, p); assert.ok(text.includes(`rel="canonical" href="https://tamampazar.com${p}"`) && text.includes('href="/#want-'), p);
+    titles.add(/<title>(.*?)<\/title>/.exec(text)[1]); assert.equal(text.match(/<h1>/g).length, 1); for (const [, img] of text.matchAll(/src="(\/img\/[^"]+)"/g)) assert.equal((await fetch(base + img)).status, 200, img);
+    assert.doesNotMatch(text, /Sirin Tekstil|\+90/); // names stay hidden from visitors
+  }
+  assert.equal(titles.size, paths.length); assert.ok((await get('/clothing')).text.includes('/#l-' + goods[0].id)); assert.equal((await fetch(base + '/towels', { method: 'HEAD' })).status, 200); assert.equal((await get('/towels/')).status, 404);
 });
 test('blocking, passwords, request checks', async () => {
   const s = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil'); await op('setUser', { id: s.id, status: 'blocked' }); assert.equal((await anon('market')).length, 0); assert.equal((await sup('mine')).error, 'blocked');

@@ -96,3 +96,4 @@ select{appearance:none;padding-inline-end:36px;background:linear-gradient(45deg,
 
 .cut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.words{white-space:pre-line;overflow-wrap:anywhere;font-size:18px}.none .btn{flex:none}
 @media(max-width:600px){header nav a[href="#rules"]{display:none}}
+@media(min-width:601px){.head .fill{height:0;min-height:100%}}

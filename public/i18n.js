@@ -1,5 +1,7 @@
 // كل نصوص المنصة: [العربية، التركية]
 const BRAND = ["تمام بازار", "Tamam Pazar"];
+// Search pages the server makes (pages.mjs): address -> name. Arabic only
+const LANDING = { towels: "مناشف تركية", carpets: "سجاد تركي", furniture: "أثاث تركي", food: "أغذية تركية", clothing: "ملابس تركية", marble: "رخام تركي" };
 const TXT = {
   terms: ["الشروط","Şartlar"],
   privacyT: ["الخصوصية","Gizlilik"],
@@ -204,6 +206,7 @@ const TXT = {
   sup1: ["العرض مجاني، والعمولة 2.5% بعد الاتفاق فقط.", "Yayınlamak ücretsiz, %2,5 komisyon yalnızca anlaşmadan sonra."],
   sup2: ["تستخدم الموقع بالتركية، والتاجر يستخدمه بالعربية.", "Siteyi Türkçe kullanırsınız, alıcı Arapça görür."],
   sup3: ["اسم منشأتك ورقمك لا يظهران قبل الاتفاق ودفع العمولة.", "Firma adınız ve telefonunuz anlaşma ve komisyondan önce görünmez."],
+  homeTitle: ["بضاعة تركية بالجملة للسعودية | تمام بازار", "Suudi Arabistan'a toptan satış | Tamam Pazar"],
   footT: ["سوق جملة بين موردي تركيا وتجار السعودية.", "Türk tedarikçiler ile Suudi alıcılar arasında toptan pazar."],
   market: ["السوق", "Pazar"],
   talks: ["مفاوضاتي", "Pazarlıklarım"],
