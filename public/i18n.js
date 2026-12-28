@@ -282,6 +282,7 @@ const TXT = {
   write: ["اكتب رسالة", "Mesaj yazın"],
   sendMsg: ["أرسل", "Gönder"],
   asIs: ["تصل رسالتك مترجمة ومعها الأصل. أسماء المنشآت والأرقام والروابط تُخفى قبل دفع العمولة.","Mesajınız çevirisi ve aslıyla iletilir. Firma adı, telefon ve bağlantılar komisyon ödenene kadar gizlenir."],
+  asIsNo: ["تصل رسالتك بلغتك كما كتبتها، والرسائل الجاهزة تصل بلغة الطرف الآخر. أسماء المنشآت والأرقام والروابط تُخفى قبل دفع العمولة.","Mesajınız yazdığınız dilde iletilir; hazır mesajlar karşı tarafın dilinde görünür. Firma adı, telefon ve bağlantılar komisyon ödenene kadar gizlenir."],
   evOffer: ["عرض", "Teklif"],
   evAccept: ["وافق على العرض", "Teklifi kabul etti"],
   evDecline: ["أنهى التفاوض", "Pazarlığı bitirdi"],

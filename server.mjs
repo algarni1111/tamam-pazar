@@ -24,8 +24,9 @@ const Q = Object.fromEntries(Object.entries({
   photo: 'SELECT * FROM photo WHERE id=?', addPhoto: 'INSERT INTO photo VALUES(?,?,?,?)', nPhoto: 'SELECT count(*) n FROM photo WHERE user=?',
 }).map(([k, s]) => [k, sql.prepare(s)]));
 
-/* Translator and assistant: on when ANTHROPIC_API_KEY is set */
+/* Translator: on when ANTHROPIC_API_KEY is set. Assistant: also needs ASSISTANT=on */
 const claude = env.ANTHROPIC_API_KEY ? new (await import('@anthropic-ai/sdk')).default({ timeout: 60000, maxRetries: 1 }) : null;
+const helper = !!claude && env.ASSISTANT === 'on';
 const MODEL = env.BOT_MODEL || 'claude-opus-5-6', DAILY = Number(env.BOT_DAILY || 1000); let day = '', used = 0;
 async function ask(system, messages, schema, effort) {
   if (!claude) fail('nobot', 503);
@@ -109,7 +110,8 @@ async function api(name, req, res, uid, token, ip) {
     const { photos } = core.call(uid, 'erase', a); Q.delAll.run(a.id); Q.delLogin.run(a.id); mail.wipe(a.id); Q.clearTr.run(); // the translation cache may hold this person's words
     for (const p of photos) if (Q.photo.get(p)) { Q.delPhoto.run(p); fs.rmSync(path.join(data, 'photos', p), { force: true }); } return true;
   }
-  if (name === 'assist') { limit('b' + (uid || ip), uid ? 40 : 10, 'botbusy'); return Bot.assist(a, (n, x) => core.call(uid, n, x), ask); }
+  if (name === 'features') return { tr: !!claude, bot: helper };
+  if (name === 'assist') { if (!helper) fail('nobot', 503); limit('b' + (uid || ip), uid ? 40 : 10, 'botbusy'); return Bot.assist(a, (n, x) => core.call(uid, n, x), ask); }
   if (name === 'translate') {
     limit('t' + (uid || ip), uid ? 200 : 30, 'botbusy'); const key = [uid, a.talk, a.listing, a.wish, a.lang].join('|'), before = trBusy.get(key) || Promise.resolve();
     const job = before.catch(() => {}).then(() => Bot.translate(a, (n, x) => core.call(uid, n, x), ask, trCache)); trBusy.set(key, job); // one at a time, so the second finds the first in the cache

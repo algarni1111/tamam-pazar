@@ -135,7 +135,7 @@ const pages = {
     if (side !== 'pay' && !Object.hasOwn(HELP, side)) side = me?.role === 'buyer' || (!me && !L) ? 'buyer' : 'supplier';
     const tabs = `<div class="chips" role="group" aria-label="${T('helpWho')}">${[['supplier', 'helpSup'], ['buyer', 'helpBuy'], ['pay', 'pay']].map(([k, t]) => `<a href="#help-${k}" ${k === side ? 'aria-current="page"' : ''}>${T(t)}</a>`).join('')}</div>`, list = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
     if (side === 'pay') { const p = pick(PAY); return `<article class="wrap legal stack"><div><h1>${T('pay')}</h1></div>${tabs}<p class="box turn">${p.lead}</p><section><h2>${T('payWays')}</h2><div class="ways">${p.ways.map(([h, when, safe]) => `<div class="box"><h3>${h}</h3><p>${when}</p><p class="note">${safe}</p></div>`).join('')}</div></section>${['buyer', 'supplier'].map(k => `<section><h2>${T(k === 'buyer' ? 'payBuyer' : 'paySupplier')}</h2>${list(p[k])}</section>`).join('')}</article>`; }
-    const sup = side === 'supplier', fill = s => s.replace(/\{(\w+)\}/g, (_, k) => `<strong>${T(k)}</strong>`).replace(/\+\d+/g, '<bdi dir="ltr">$&</bdi>');
+    const sup = side === 'supplier', fill = s => s.replace(/\[\[(.*?)\|(.*?)\]\]/g, (_, on, off) => has.tr ? on : off).replace(/\{(\w+)\}/g, (_, k) => `<strong>${T(k)}</strong>`).replace(/\+\d+/g, '<bdi dir="ltr">$&</bdi>');
     return `<article class="wrap legal stack"><div><h1>${T('help')}</h1></div>${tabs}
       <ol class="steps">${pick(HELP[side]).map(([h, ps]) => `<li><div><h2>${h}</h2><ul>${ps.map(p => `<li>${fill(p)}</li>`).join('')}</ul></div></li>`).join('')}</ol>
       ${sup ? `<section class="need"><h2>${T('helpTips')}</h2><ul>${pick(HELP_TIPS).map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}<section><h2>${T('helpAgain')}</h2><p>${fill(T('helpAgainT'))}</p></section>${waLink('btn ghost') && `<section class="stack"><p>${T('helpWa')}</p><div>${waLink('btn ghost')}</div></section>`}
@@ -171,7 +171,7 @@ const pages = {
       <div class="two"><div class="stack"><div class="box stack ${open && !mine ? 'turn' : ''}">${head}${yes}</div>${t.fee && !t.fee.paid ? (t.me === 'sup' ? `<div class="box turn stack"><h2>${T('feeDue')}</h2>${facts([[`${T('fee')} ${rateOf(t.fee.rate)}`, `<strong>${usd(t.fee.amount)}</strong><br><small class="note">${sar(t.fee.amount)}</small>`], ...(t.fee.bank ? [[T('bank'), `<bdi>${esc(t.fee.bank.bank)}</bdi>`], [T('holder'), `<bdi>${esc(t.fee.bank.holder)}</bdi>`], [T('iban'), `<bdi dir="ltr" style="user-select:all;overflow-wrap:anywhere">${esc(t.fee.bank.iban.replace(/(.{4})(?=.)/g, '$1 '))}</bdi>`]] : []), [T('ref'), `<bdi dir="ltr" style="user-select:all">${esc(t.id.slice(0, 8))}</bdi>`]])}<p>${T(t.fee.bank ? 'feeAfter' : 'feeNoBank')}</p></div>` : `<div class="box stack"><h2>${T('contact')}</h2><p>${T('feeWait')}</p></div>`) : ''}${t.contact ? `<div class="box stack"><h2>${T('contact')}</h2><p><strong><bdi>${esc(t.contact.company)}</bdi></strong><br><bdi>${esc(t.contact.name)}</bdi></p><p class="price"><a href="https://wa.me/${esc(t.contact.phone.slice(1))}" dir="ltr">${esc(t.contact.phone)}</a></p><p class="note">${T('contactNote')}</p></div><div class="box turn stack" id="safe"><h2>${T(t.me === 'sup' ? 'payShip' : 'payFirst')}</h2><ul class="needs">${pick(PAY)[t.me === 'sup' ? 'supplier' : 'buyer'].slice(0, 3).map(x => `<li>${x}</li>`).join('')}</ul><p><a href="#help-pay">${T('payMore')}</a></p></div>` : ''}${t.canReview ? `<form class="box stack" data-form="review" data-id="${t.id}"><h2>${T(t.review ? 'rateEdit' : 'rate')}</h2>${['q', 'm', 'd'].map(k => `<fieldset><legend>${T('r' + k)}</legend><div class="checks rate">${[1, 2, 3, 4, 5].map(v => `<label><input type="radio" id="v-${k}${v}" name="v-${k}" value="${v}" ${t.review?.[k] === v ? 'checked' : ''}><span>${v} ★</span></label>`).join('')}</div></fieldset>`).join('')}${area('v-text', 'rateText', 600, t.review?.text)}<p class="err" role="alert"></p><button class="btn">${T(t.review ? 'rateSave' : 'rateSend')}</button></form>` : t.review ? `<div class="box stack"><h2>${T('rateOf')}</h2><p>${stars(mean(t.review))}</p>${parts(t.review)}<p data-tr="9999" dir="auto">${esc(t.review.text)}</p></div>` : ''}${t.record && open ? `<div class="box stack"><h2>${T('aboutSup')}</h2>${sup(t.record, t.other)}</div>` : ''}
       ${open ? `<form class="box stack" data-form="offer" data-id="${t.id}" data-min="${t.snap.min}" ${fewData(t.snap)}><h2>${T('counter')}</h2>${terms({ qty: o.qty, days: o.days }, t.snap.unit)}<p id="sum" class="note" aria-live="polite"></p>${area('f-text', 'note', 1000)}<p class="err" role="alert"></p><button class="btn">${T('send')}</button></form>${end}` : ''}</div>
       <div class="stack"><h2>${T('history')}</h2>${chart(pts, t.status === 'deal' ? pts.length - 1 : null)}<h2>${T('chat')}</h2><p id="tr-note" class="note" aria-live="polite"></p><ol class="log" id="log" tabindex="0">${t.ev.map((e, i) => `<li class="${/^(accept|decline|fee|review)$/.test(e.k) ? 'mid' : e.by === t.me ? 'me' : ''}">${line(e, t, i)}</li>`).join('')}</ol>
-      ${open ? `<div><p class="note">${T('ask')}</p><div class="quick">${PHRASES.map(p => `<button data-do="phrase" data-v="${p}">${pick(PHRASE_T[p])}</button>`).join('')}</div></div><form class="stack" data-form="say" data-id="${t.id}"><label><span>${T('write')}</span><textarea id="m-text" maxlength="1000" dir="auto"></textarea></label><p class="err" role="alert"></p><div class="row"><button class="btn small">${T('sendMsg')}</button><span class="note">${T('asIs')}</span></div></form>` : ''}</div></div></div>`;
+      ${open ? `<div><p class="note">${T('ask')}</p><div class="quick">${PHRASES.map(p => `<button data-do="phrase" data-v="${p}">${pick(PHRASE_T[p])}</button>`).join('')}</div></div><form class="stack" data-form="say" data-id="${t.id}"><label><span>${T('write')}</span><textarea id="m-text" maxlength="1000" dir="auto"></textarea></label><p class="err" role="alert"></p><div class="row"><button class="btn small">${T('sendMsg')}</button><span class="note">${T(has.tr ? 'asIs' : 'asIsNo')}</span></div></form>` : ''}</div></div></div>`;
   },
   async mine() {
     const a = await api('mine');
@@ -217,6 +217,8 @@ const line = (e, t, i) => { if (e.k === 'fee') return `${T('evFee')}<div class="
 
 /* ---------- drawing ---------- */
 // The operator's own WhatsApp, from the details saved on the admin page
+// What this host has switched on: automatic translation, the assistant
+let has = { tr: true, bot: false }; const loadHas = async () => { try { has = await api('features'); } catch {} };
 let site = null; const loadSite = async () => { try { site = await api('site'); } catch {} };
 const waLink = cls => { const x = Platform.waNo(site?.phone); return x ? `<a class="wa ${cls}" href="https://wa.me/${x}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 20l1.3-4A8.5 8.5 0 1 1 8.5 19z"/></svg><span>${T('wa')} <bdi dir="ltr">+${x}</bdi></span></a>` : ''; };
 const OPEN = ['market', 'wants', 'w', 'c', 'rules', 'help', 'l', 'join', 'login', 'terms', 'privacy'], ROLE = { mine: 'supplier', add: 'supplier', edit: 'supplier', admin: 'admin', want: 'buyer' };
@@ -270,6 +272,7 @@ function sum() { const el = $('sum'); if (!el) return; const p = +digits('f-pric
 let trKey = '', trMap = {};
 function putTr() { document.querySelectorAll('[data-tr]').forEach(el => { const x = trMap[el.dataset.tr]; if (!x || el.querySelector('details')) return; const old = el.textContent; el.innerHTML = `<span dir="auto">${esc(x.text)}</span><details ${x.warn ? 'open' : ''}><summary>${T(x.warn ? 'trWarn' : 'trBy')}</summary><b>${T('trSrc')}</b><br><span dir="auto">${esc(old)}</span></details>`; }); }
 async function translate(fresh) {
+  if (!has.tr) return;
   const [name, ...r] = route.split('-'), id = r.join('-'), els = document.querySelectorAll('[data-tr]'); if (!els.length || !/^(t|l|w)$/.test(name)) return;
   const key = [route, L, me?.id, els.length].join('|'); if (key === trKey && !fresh) return putTr();
   if (key.split('|').slice(0, 3).join() !== trKey.split('|').slice(0, 3).join()) trMap = {}; trKey = key; putTr();
@@ -282,6 +285,7 @@ async function translate(fresh) {
 let chat = [], botFor = null, botSeq = 0, botDraft = '';
 const field4 = () => $('m-text') || $('g-text') || $('f-text');
 function drawBot(end) {
+  if (!has.bot) return;
   const who = me?.id || ''; if (botFor !== who) { botFor = who; chat = []; botSeq++; botDraft = ''; }
   const box = $('bot'), open = !!box.dataset.open; if ($('b-text')) botDraft = $('b-text').value;
   const at = document.activeElement?.id, name = route.split('-')[0], wait = chat.at(-1)?.role === 'user';
@@ -376,7 +380,7 @@ if (!globalThis.DEMO) setInterval(async () => {
 }, 5000);
 
 const hot = window.claude?.hot;
-async function boot(d) { route = location.hash.slice(1) || 'market'; if (d?.filter) filter = d.filter; try { [me] = await Promise.all([api('me'), loadSite()]); } catch {} await show(); if (d?.route === route) { write(d.f); if (Array.isArray(d.photos)) { photos = d.photos; drawUp(); } sum(); } }
+async function boot(d) { route = location.hash.slice(1) || 'market'; if (d?.filter) filter = d.filter; try { [me] = await Promise.all([api('me'), loadSite(), loadHas()]); } catch {} await show(); if (d?.route === route) { write(d.f); if (Array.isArray(d.photos)) { photos = d.photos; drawUp(); } sum(); } }
 hot?.snapshot?.(() => ({ route, filter, f: read(), photos }));
 hot?.ready ? hot.ready(d => boot(d)) : boot(hot?.data);
 }

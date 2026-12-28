@@ -11,7 +11,7 @@ await new Promise(r => fake.listen(0, r));
 const mails = []; let mailStatus = 200; const post = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; mails.push({ ...JSON.parse(b), auth: q.headers.authorization, key: q.headers['idempotency-key'] }); r.writeHead(mailStatus, { 'content-type': 'application/json' }).end('{}'); }); await new Promise(r => post.listen(0, r));
 const got = async (to, re, has = '') => { for (let i = 0; i < 100; i++) { const m = mails.find(m => m.to[0] === to && re.test(m.subject) && m.text.includes(has)); if (m) return m; await new Promise(r => setTimeout(r, 20)); } throw new Error('no mail to ' + to + ' ' + re + '\n' + mails.map(m => m.to + ' ' + m.subject).join('\n')); };
 Object.assign(process.env, { RESEND_API_KEY: 'k', MAIL_FROM: 'Tamam Pazar <a@x.co>', SITE_URL: 'https://site.test/', MAIL_URL: 'http://localhost:' + post.address().port, MAIL_DELAY: '0.1', MAIL_TICK: '20' });
-Object.assign(process.env, { ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:' + fake.address().port, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'pf-')), PORT: '0', ADMIN_EMAIL: 'op@x.co', ADMIN_PASSWORD: 'operator-pass-1' });
+Object.assign(process.env, { ANTHROPIC_API_KEY: 'test', ASSISTANT: 'on', ANTHROPIC_BASE_URL: 'http://localhost:' + fake.address().port, DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'pf-')), PORT: '0', ADMIN_EMAIL: 'op@x.co', ADMIN_PASSWORD: 'operator-pass-1' });
 const { server } = await import('../server.mjs'); if (!server.listening) await new Promise(r => server.once('listening', r));
 const base = `http://localhost:${server.address().port}`;
 const client = () => { let c = ''; const f = async (n, a = {}, o) => { const r = await fetch(`${base}/api/${n}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: c }, body: JSON.stringify(a), ...o && { ...o, headers: { ...o.headers, cookie: c } } }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; const j = await r.json(); return r.ok ? j : { status: r.status, ...j }; }; return f; };
@@ -70,6 +70,7 @@ test('negotiation', async () => {
   for (const c of [buy2, op, anon]) assert.ok((await c('translate', { talk: T, lang: 'ar' })).error); assert.equal(seen.length, 0);
   const [m] = await Promise.all([buy('translate', { talk: T, lang: 'ar' }), buy('translate', { talk: T, lang: 'ar' })]); assert.equal(seen.length, 1); assert.deepEqual(Object.values(m).map(x => x.warn), [false, false, false, true]);
   assert.deepEqual(await sup('translate', { talk: T, lang: 'tr' }), {}); assert.equal(seen.length, 1);
+  assert.deepEqual(await anon('features'), { tr: true, bot: true });
   // assistant: sees what the person sees, unknown goods dropped, no phone numbers
   const h = await buy('assist', { talk: T, lang: 'ar', text: 'اقترح', history: [{ role: 'assistant', text: 'x' }, { role: 'user', text: 'a' }, { role: 'assistant', text: 'b' }] });
   assert.equal(h.goods.length, 1); assert.deepEqual(h.offer, { price: 8.26, qty: 120, days: 18 }); assert.ok(!JSON.stringify(seen).includes('+90')); assert.ok(!JSON.stringify(seen).includes('Tekstil')); assert.deepEqual(seen.at(-1).messages.map(x => x.role), ['user', 'assistant', 'user']); assert.ok(!seen.at(-1).messages.at(-1).content.includes('<b>'));

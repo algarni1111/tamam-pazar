@@ -45,6 +45,7 @@ globalThis.DEMO = (() => {
     src: p => pics[p] || `img/${encodeURIComponent(p)}.webp`,
     async call(n, a) {
       if (n === 'photo') { const id = 'p' + Math.random().toString(36).slice(2, 11); pics[id] = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(a); }); store(); return { id }; }
+      if (n === 'features') return { tr: true, bot: true };
       if (n === 'logout') { as = ''; store(); return null; }
       if (n === 'login') throw { code: 'wrong' };
       if (n === 'register') { const x = core.addUser(a); as = x.id; store(); return core.call(as, 'me'); }
