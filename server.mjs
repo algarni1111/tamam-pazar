@@ -73,7 +73,7 @@ const start = (res, user) => { const t = randomBytes(32).toString('hex'); Q.addS
 
 const files = Object.fromEntries(fs.readdirSync(pub, { recursive: true }).filter(f => fs.statSync(path.join(pub, f)).isFile()).map(f => ['/' + f.replaceAll('\\', '/'), path.join(pub, f)]));
 files['/'] = files['/index.html'];
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', svg: 'image/svg+xml' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'", ...(secure && { 'strict-transport-security': 'max-age=31536000' }) };
 
 async function api(name, req, res, uid, token, ip) {
@@ -134,7 +134,7 @@ export const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('type', 405);
     const id = /^\/photo\/([0-9a-f]{18})$/.exec(url)?.[1], p = id && Q.photo.get(id), f = p ? path.join(data, 'photos', id) : files[url];
     if (!f) { res.writeHead(404).end('Not found'); return; }
-    res.writeHead(200, { 'content-type': p ? p.type : TYPES[f.split('.').pop()] || 'application/octet-stream', 'cache-control': p ? 'public, max-age=31536000, immutable' : f.endsWith('.webp') ? 'public, max-age=604800' : 'no-cache' });
+    res.writeHead(200, { 'content-type': p ? p.type : TYPES[f.split('.').pop()] || 'application/octet-stream', 'cache-control': p ? 'public, max-age=31536000, immutable' : /\.(webp|jpg)$/.test(f) ? 'public, max-age=604800' : 'no-cache' });
     if (req.method === 'HEAD') res.end(); else fs.createReadStream(f).on('error', () => res.destroy()).pipe(res);
   } catch (e) {
     if (!e.code || (!e.status && !/^[a-z]+$/.test(e.code))) { console.error(e); e = { code: 'server', status: 500 }; }

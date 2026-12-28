@@ -45,6 +45,10 @@ const root = path.join(__dirname, '..'), out = process.argv[2];
       const p = await page(demo, '0', { viewport: { width: 390, height: 844 } }); await p.goto(demo + '#market'); await p.waitForSelector('.wall'); await shot(p, 'sections');
       const wall = await p.$$eval('.wall a', a => a.map(x => x.getAttribute('href').slice(3))); await p.click('.wall a[href="#c-food"]'); await p.waitForSelector('#cat'); const list = (await p.$$eval('#cat option', a => a.map(x => x.value))).filter(Boolean); assert.deepEqual(list, wall); assert.ok(!wall.includes('pack'));
     }),
+    run('demo: phone home shows the example, the first sections and the search result', async () => {
+      const p = await page(demo, '0', { viewport: { width: 390, height: 844 } }); await p.waitForSelector('.ex .chart text'); const seen = () => p.$$eval('.wall li', a => a.filter(x => x.offsetHeight).length); assert.equal(await seen(), 6); await p.click('[data-do=cats]'); assert.equal(await seen(), 13); await shot(p, 'm-sections');
+      await p.fill('#q', 'لا شيء بهذا الاسم'); await p.press('#q', 'Enter'); await p.waitForSelector('#grid .none'); assert.ok(await p.evaluate(() => document.querySelector('#goods h2').getBoundingClientRect().top >= document.querySelector('#head').getBoundingClientRect().bottom), 'result heading is under the header');
+    }),
     run('demo: famous goods and small food quantities', async () => {
       const p = await page(demo, '0', { viewport: { width: 390, height: 844 } }); await p.waitForSelector('.fam'); assert.equal(await p.locator('.fam a').count(), 10); await p.click('[data-do=as][data-v=buyer]');
       await p.waitForSelector('.fam'); await p.click('.fam [data-v=oil]'); await p.waitForSelector('#few'); assert.equal(await p.locator('#grid .item').count(), 1); assert.equal(await p.getAttribute('.chips [data-v=oil]', 'aria-pressed'), 'true');

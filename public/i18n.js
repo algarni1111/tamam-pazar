@@ -128,6 +128,8 @@ const TXT = {
   latest: ["أحدث البضائع", "Yeni ürünler"],
   find: ["ابحث", "Ara"],
   emptyCat: ["لم يعرض أي مورّد في هذا القسم بعد.", "Bu bölümde henüz ürün yok."],
+  addFirst: ["اعرض بضاعتك", "Ürün yayınlayın"],
+  allCats: ["كل الأقسام", "Tüm bölümler"],
   beFirst: ["اعرض بضاعتك في هذا القسم", "Bu bölümde ürün yayınlayın"],
   spec: ["المقاس أو العبوة", "Ölçü veya ambalaj"],
   specEx: ["مثل 12 × 1 L", "örn. 12 × 1 L"],

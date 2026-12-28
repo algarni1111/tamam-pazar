@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const keep = (k, v) => { try { return v === undefined ? localStorage.getItem('pf.' + k) : localStorage.setItem('pf.' + k, v); } catch { return null; } };
 const LANGS = ['ar', 'tr'], NAMES = ['العربية', 'Türkçe'];
 let L = Math.max(0, LANGS.indexOf(keep("lang") || (globalThis.DEMO ? "ar" : navigator.language.slice(0, 2))));
-let me = null, route = '', NONE = () => ({ q: '', cat: '', type: '', age: '', season: '', sort: 'new' }), filter = NONE(), photos = [], ask = '', turn = 0, shown = '';
+let me = null, route = '', NONE = () => ({ q: '', cat: '', type: '', age: '', season: '', sort: 'new' }), filter = NONE(), allCats = false, photos = [], ask = '', turn = 0, shown = '';
 const T = k => TXT[k][L], pick = p => p[L];
 
 const api = globalThis.DEMO ? (n, a) => DEMO.call(n, a) : async (n, a) => {
@@ -58,7 +58,7 @@ const digits = id => $(id).value.trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦
 const chart = (pts, deal) => `<svg class="chart" data-pts='${JSON.stringify(pts)}' data-deal="${deal ?? ''}" role="img" aria-label="${T('history')}: ${pts.map(p => `${T(p.by === 'buyer' ? 'buyer' : 'supplier')} $${p.price}`).join(' / ')}"></svg><div class="key"><span><i></i>${T('supplier')}</span><span class="b"><i></i>${T('buyer')}</span></div>`;
 const ro = new ResizeObserver(es => es.forEach(e => draw(e.target)));
 function draw(svg) {
-  const pts = JSON.parse(svg.dataset.pts), W = svg.clientWidth, H = 230; if (!W) return;
+  const pts = JSON.parse(svg.dataset.pts), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
   const lo = Math.min(...pts.map(p => p.price)), hi = Math.max(...pts.map(p => p.price)), gap = hi - lo || 1, deal = svg.dataset.deal === '' ? null : +svg.dataset.deal;
   const X = i => { const x = pts.length < 2 ? W / 2 : 34 + i * (W - 68) / (pts.length - 1); return L ? x : W - x; }, Y = v => 34 + (hi - v) / gap * (H - 88);
   const path = s => pts.map((p, i) => p.by === s ? `${X(i)},${Y(p.price)}` : '').filter(Boolean).join(' ');
@@ -75,10 +75,11 @@ const card = l => `<li class="item"><img src="${src(l.photos[0])}" alt="" loadin
 const fewOf = x => `${T('fewFrom')} ${pcs(x.few, x.unit)}${comma()}${usd(x.fewPrice)} ${per(x.unit)}`;
 const filtered = () => filter.q || filter.type || filter.age || filter.season || filter.few;
 const FEW = 8;
-const cards = a => a.length ? (filter.cat || filter.all || filtered() ? a : a.slice(0, FEW)).map(card).join('') + (!filter.cat && !filter.all && !filtered() && a.length > FEW ? `<li class="more"><button class="btn ghost" data-do="all">${T('showAll')}</button></li>` : '') : `<li class="stack none"><p>${filtered() ? T('none') : T(filter.cat ? 'emptyCat' : 'empty')}</p><div>${filtered() ? `<button class="btn ghost" data-do="clear">${T('clear')}</button>` : !me ? `<a class="btn" href="#join-supplier">${T('beFirst').replace(filter.cat ? '' : /( في هذا القسم|Bu bölümde )/, '')}</a>` : me.role === 'supplier' ? `<a class="btn" href="#add">${T('add')}</a>` : ''}</div></li>`;
+const cards = a => a.length ? (filter.cat || filter.all || filtered() ? a : a.slice(0, FEW)).map(card).join('') + (!filter.cat && !filter.all && !filtered() && a.length > FEW ? `<li class="more"><button class="btn ghost" data-do="all">${T('showAll')}</button></li>` : '') : `<li class="stack none"><p>${filtered() ? T('none') : T(filter.cat ? 'emptyCat' : 'empty')}</p><div>${filtered() ? `<button class="btn ghost" data-do="clear">${T('clear')}</button>` : !me ? `<a class="btn" href="#join-supplier">${T(filter.cat ? 'beFirst' : 'addFirst')}</a>` : me.role === 'supplier' ? `<a class="btn" href="#add">${T('add')}</a>` : ''}</div></li>`;
 const photo = (c, lazy) => `<img src="img/c-${c}.webp" alt="" width="800" height="600"${lazy ? ' loading="lazy"' : ''}>`;
-const wall = n0 => `<ul class="wall">${Object.keys(CATS).map(c => `<li><a href="#c-${c}">${photo(c)}<strong>${pick(CAT_T[c])}</strong>${n0[c] ? `<span>${n(n0[c])}</span>` : ''}</a></li>`).join('')}</ul>`;
-const famous = () => `<ul class="fam">${Object.keys(FAMOUS).map(k => `<li><a href="#c-${CAT_OF[k] || k}" data-do="kind" data-v="${k}"><img src="img/f-${k}.webp" alt="" width="640" height="480"><strong>${pick(FAMOUS[k])}</strong><span>${FAMOUS[k][L + 2]}</span></a></li>`).join('')}</ul>`;
+// Small tiles use img/s-*.webp. On phones the first six sections show until the visitor asks for the rest
+const wall = n0 => `<ul class="wall${allCats ? ' open' : ''}">${Object.keys(CATS).map(c => `<li><a href="#c-${c}"><img src="img/s-${c}.webp" alt="" width="480" height="360" loading="lazy"><strong>${pick(CAT_T[c])}</strong>${n0[c] ? `<span>${n(n0[c])}</span>` : ''}</a></li>`).join('')}</ul>${allCats ? '' : `<button class="btn ghost rest" data-do="cats">${T('allCats')}</button>`}`;
+const famous = () => `<ul class="fam">${Object.keys(FAMOUS).map(k => `<li><a href="#c-${CAT_OF[k] || k}" data-do="kind" data-v="${k}"><img src="img/f-${k}.webp" alt="" width="640" height="480" loading="lazy"><strong>${pick(FAMOUS[k])}</strong><span>${FAMOUS[k][L + 2]}</span></a></li>`).join('')}</ul>`;
 const ALL_NEED = ['saber', 'origin'];
 const needs = (c, skip = []) => `<ul class="needs">${(CAT_NEED[c] || ALL_NEED).filter(k => !skip.includes(k)).map(k => `<li>${pick(NEED_T[k])}</li>`).join('')}</ul>`;
 const finder = () => `<form class="find" data-form="find" role="search"><label><span class="vh">${T('search')}</span><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="${T('search')}" value="${esc(filter.q)}"></label><button class="btn">${T('find')}</button></form>`;
@@ -91,12 +92,13 @@ const fewData = x => x.few ? `data-few="${x.few}" data-fewp="${x.fewPrice}"` : '
 const pages = {
   async market() {
     if (filter.cat) filter = { ...NONE(), q: filter.q }; const [a, count] = await Promise.all([search(), api('cats')]);
-    return (me ? `<section class="top"><div class="wrap">${finder()}</div></section>` : `<section class="hero"><div class="wrap"><div class="stack"><h1>${T('h1')}</h1><p>${T('lead')}</p>${finder()}<div class="row"><a class="btn line" href="#join-buyer">${T('joinBuyer')}</a><a class="btn line" href="#join-supplier">${T('joinSup')}</a></div></div>
+    return (me ? `<section class="top"><div class="wrap">${finder()}</div></section>` : `<section class="hero"><div class="wrap"><div class="stack"><h1>${T('h1')}</h1><p>${T('lead')}</p>${finder()}<div class="row">${(L ? ['supplier', 'buyer'] : ['buyer', 'supplier']).map((r, i) => `<a class="btn ${i ? 'line' : 'lead'}" href="#join-${r}">${T(r === 'buyer' ? 'joinBuyer' : 'joinSup')}</a>`).join('')}</div></div>
       <div class="ex stack"><div class="row sb"><h2>${T('exTitle')}</h2><span class="tag good">${T('agreedAt')} ${usd(55)}</span></div>${chart(heroPts, 5)}</div></div></section>`) +
-      `<section class="wrap"><div class="row sb"><h2>${T('famT')}</h2><a href="#c-food" data-do="few">${T('famFew')}</a></div>${famous()}</section><section class="wrap"><h2>${T('catsT')}</h2>${wall(count)}</section>
-      <section class="wrap" id="goods"><div class="row sb bar"><h2>${T('latest')}</h2>${sorts()}</div><ul class="grid" id="grid">${cards(a)}</ul></section>` +
-      (me ? '' : `<section class="band"><div class="wrap"><div class="row sb"><h2>${T('how')}</h2><a href="#help">${T('help')}</a></div><ol class="how">${[1, 2, 3].map(i => `<li><h3>${T('how' + i)}</h3><p>${T(`how${i}t`)}</p></li>`).join('')}</ol></div></section>
-      <section class="wrap sides">${[['buy', 'buyer', 'joinBuyer'], ['sup', 'supplier', 'joinSup']].map(([k, r, j]) => `<div class="${k}"><h2>${T(k + 'T')}</h2><ul>${[1, 2, 3].map(i => `<li>${T(k + i)}</li>`).join('')}</ul><a class="btn" href="#join-${r}">${T(j)}</a></div>`).join('')}</section>`);
+      `<section class="wrap"><div class="row sb"><h2>${T('famT')}</h2><a href="#c-food" data-do="few">${T('famFew')}</a></div>${famous()}</section>` +
+      (me ? '' : `<section class="band"><div class="wrap"><div class="row sb"><h2>${T('how')}</h2><a href="#help">${T('help')}</a></div><ol class="how">${[1, 2, 3].map(i => `<li><h3>${T('how' + i)}</h3><p>${T(`how${i}t`)}</p></li>`).join('')}</ol></div></section>`) +
+      `<section class="wrap"><h2>${T('catsT')}</h2>${wall(count)}</section>
+      <section class="wrap" id="goods"><div class="row sb bar"><h2>${T('latest')}</h2>${a.length || filtered() ? sorts() : ''}</div><ul class="grid" id="grid">${cards(a)}</ul></section>` +
+      (me ? '' : `<section class="wrap sides">${[['buy', 'buyer', 'joinBuyer'], ['sup', 'supplier', 'joinSup']].map(([k, r, j]) => `<div class="${k}"><h2>${T(k + 'T')}</h2><ul>${[1, 2, 3].map(i => `<li>${T(k + i)}</li>`).join('')}</ul><a class="btn" href="#join-${r}">${T(j)}</a></div>`).join('')}</section>`);
   },
   async c(cat) {
     if (!Object.hasOwn(CATS, cat)) throw { code: 'missing' }; if (filter.cat !== cat) filter = { ...NONE(), cat }; const a = await search();
@@ -254,7 +256,7 @@ function drawBot(end) {
   const who = me?.id || ''; if (botFor !== who) { botFor = who; chat = []; botSeq++; botDraft = ''; }
   const box = $('bot'), open = !!box.dataset.open; if ($('b-text')) botDraft = $('b-text').value;
   const at = document.activeElement?.id, name = route.split('-')[0], wait = chat.at(-1)?.role === 'user';
-  if (!open) { box.innerHTML = `<button class="btn" id="b-open" data-do="bot">${T('bot')}</button>`; if (at === 'b-close') $('b-open').focus(); return; }
+  if (!open) { box.innerHTML = `<button class="btn" id="b-open" data-do="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 12.5h5"/></svg><span>${T('bot')}</span></button>`; if (at === 'b-close') $('b-open').focus(); return; }
   const ideas = name === 't' ? ['qSum', 'qReply'] : name === 'l' ? ['qItem', 'qHow'] : /^(add|edit)$/.test(name) ? ['qDesc'] : me && me.role !== 'admin' ? ['qTurn', me.role === 'buyer' ? 'qCheap' : 'qDesc'] : ['qHow', 'qCheap', 'qSmall'];
   box.innerHTML = `<section class="bot" aria-label="${T('bot')}"><div class="row sb"><h2>${T('bot')}</h2><div class="row">${chat.length ? `<button class="link" data-do="botNew">${T('botNew')}</button>` : ''}<button class="link" id="b-close" data-do="bot">${T('close')}</button></div></div>
     <ol class="log" id="b-log" tabindex="0" aria-live="polite">${chat.length ? '' : `<li>${T('botHi')}</li>`}${chat.map((m, i) => `<li class="${m.role === 'user' ? 'me' : ''}"><span dir="auto">${esc(m.text)}</span>${m.goods?.length ? `<div class="hits">${m.goods.map(l => `<a href="#l-${esc(l.id)}"><img src="${src(l.photos[0])}" alt=""><span>${title(l)}<br>${usd(l.price)}</span></a>`).join('')}</div>` : ''}${m.offer ? `<div class="draft"><b>${T('botSug')}</b><br>${usd(m.offer.price)} × ${pcs(m.offer.qty, m.unit)}${L ? ', ' : '، '}${days(m.offer.days)}<br><button class="link" data-do="botOffer" data-i="${i}">${T('botOffer')}</button></div>` : ''}${m.draft ? `<div class="draft"><b>${T('botDraft')}</b><br><span dir="auto">${esc(m.draft)}</span><br><button class="link" data-do="botUse" data-i="${i}">${T('botUse')}</button></div>` : ''}</li>`).join('')}${wait ? `<li>${T('botWait')}…</li>` : ''}</ol>
@@ -280,7 +282,7 @@ async function shrink(file) {
 }
 const offer = () => ({ price: digits('f-price'), qty: digits('f-qty'), days: digits('f-days'), text: $('f-text')?.value });
 const forms = {
-  find() { filter.q = $('q').value; $('q').blur(); refilter(); $('goods')?.scrollIntoView({ block: 'start' }); },
+  find() { filter.q = $('q').value; $('q').blur(); refilter(); const g = $('goods'); if (g) scrollTo(0, g.getBoundingClientRect().top + scrollY - $('head').offsetHeight); },
   bot: () => askBot($('b-text').value),
   async open(f) { try { const t = await api('open', { listing: f.dataset.id, ...offer() }); toast(T(t.ev.at(-1).hid ? 'masked' : 'sent')); go('t-' + t.id); } catch (e) { if (e.code === 'exists') go('t-' + e.id); else throw e; } },
   async offer(f) { const t = await api('offer', { id: f.dataset.id, ...offer() }); ask = ''; $('f-price').value = $('f-text').value = ''; toast(T(t.ev.at(-1).hid ? 'masked' : 'sent')); await show(true); },
@@ -302,6 +304,7 @@ const acts = {
   // Links from the home page: the filter is set first, then the link opens the section
   kind: b => { filter = { ...NONE(), cat: CAT_OF[b.dataset.v] || b.dataset.v, type: CAT_OF[b.dataset.v] ? b.dataset.v : '' }; }, few: () => { filter = { ...NONE(), cat: 'food', few: true }; },
   all() { filter.all = true; return refilter(); },
+  cats(b) { allCats = true; const w = b.previousElementSibling; w.classList.add('open'); b.remove(); w.querySelector('li:nth-child(7) a').focus({ preventScroll: true }); },
   type(b) { filter.type = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return refilter(); },
   photo: b => { $('main').src = b.dataset.src; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); },
   unphoto: b => { photos.splice(+b.dataset.i, 1); drawUp(); }, clear: () => { filter = { ...NONE(), cat: filter.cat }; return show(); },
