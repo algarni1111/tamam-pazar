@@ -11,6 +11,7 @@ const TEXT = {
   review: [d => ['قيّم التاجر بضاعتك', `وصلك تقييم على ${d.item}.`, 'اقرأ التقييم'], d => ['Alıcı ürününüzü değerlendirdi', `${d.item} için bir değerlendirme aldınız.`, 'Değerlendirmeyi oku']],
   approved: [() => ['تمت الموافقة على حسابك', 'بضاعتك تظهر الآن في السوق.', 'افتح بضاعتي'], () => ['Hesabınız onaylandı', 'Ürünleriniz artık pazarda görünüyor.', 'Ürünlerimi aç']],
   suppliers: [d => ['موردون بانتظار موافقتك', `عدد الموردين المنتظرين: ${d.count}.`, 'راجع الحسابات'], d => ['Onay bekleyen tedarikçiler', `Bekleyen tedarikçi sayısı: ${d.count}.`, 'Hesapları incele']],
+  wishes: [d => ['تجار يطلبون من قسمك', `طلبات جديدة تناسب بضاعتك: ${d.count}. افتح الطلب وقدّم سعرك.`, 'افتح الطلبات'], d => ['Bölümünüzde yeni alıcı talepleri var', `Ürünlerinize uygun yeni talep: ${d.count}. Talebi açıp fiyat verin.`, 'Talepleri aç']],
   adminDeal: [d => ['صفقة جديدة في منصتك', `اتفاق على ${d.item}: ${d.terms}. عمولتك ${d.fee}، ورقم الاتفاق ${d.ref}. أكّد وصولها من لوحتك بعد أن تراها في حسابك البنكي.`, 'افتح لوحة الإدارة'], d => ['Yeni anlaşma', `${d.item}: ${d.terms}. Komisyon ${d.fee}, anlaşma no ${d.ref}. Banka hesabınıza ulaşınca panelden onaylayın.`, 'Yönetim panelini aç']],
   test: [() => ['رسالة تجربة', 'التنبيه بالبريد يعمل. ستصلك العروض والرسائل على هذا العنوان.', 'افتح الموقع'], () => ['Deneme mesajı', 'E-posta bildirimleri çalışıyor. Teklifler ve mesajlar bu adrese gelecek.', 'Siteyi aç']],
 };
@@ -43,6 +44,7 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
     const u = core.user(m.user); if (!u || u.erased || u.status === 'blocked' || u.mail === false) return null;
     if (m.kind === 'approved') return [u, 'approved', {}, 'mine'];
     if (m.kind === 'suppliers') { const count = core.waiting(); return count ? [u, 'suppliers', { count }, 'admin'] : null; }
+    if (m.kind === 'wishes') { const count = core.wanted(u.id, m.sent || 0); return count ? [u, 'wishes', { count }, 'wants'] : null; }
     const t = core.talk(m.ref); if (!t) return null;
     const L = u.lang === 'tr' || (!u.lang && u.role === 'supplier') ? 1 : 0, o = t.ev.findLast(e => e.k === 'offer'), iso = x => L ? x : `\u2066${x}\u2069`, d = { item: `${TYPE[t.snap.type]?.[L] || ''} ${L ? t.snap.model : `\u2068${t.snap.model}\u2069`}`.trim(), terms: iso(`${usd(o.price)} × ${o.qty}`), fee: t.fee ? iso(usd(t.fee.amount)) : '', ref: iso(t.id.slice(0, 8)) };
     if (m.kind === 'turn') { const news = t.ev.slice(seen(t, u.id)).filter(e => e.by !== (t.buyer === u.id ? 'buyer' : 'sup')); if (t.status !== 'open' || !news.length) return null; return [u, news.some(e => e.k === 'offer') ? 'offer' : 'message', d, 't-' + t.id]; }
@@ -63,11 +65,12 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
   return {
     on, wipe: id => q.wipe.run(id),
     note(kind, user, ref) {
-      if (!on) return; const now = Date.now(), key = `${kind}:${ref || ''}:${user}`, m = q.get.get(key), soon = now + (/^(turn|suppliers)$/.test(kind) ? HOLD : 0);
+      if (!on) return; const now = Date.now(), key = `${kind}:${ref || ''}:${user}`, m = q.get.get(key), soon = now + (/^(turn|suppliers|wishes)$/.test(kind) ? HOLD : 0);
       if (!m) { q.add.run(key, user, kind, ref || null, soon); return; }
       const opened = kind === 'turn' && m.sent && seen(core.talk(ref), user) >= m.mark;
       if (m.due && !(opened && m.due > soon && !m.tries)) return;            // already waiting to go
       if (kind === 'turn') q.again.run(opened ? soon : Math.max(soon, m.sent + DAY), key); // unread since the last mail: once a day at most
+      if (kind === 'wishes') q.again.run(Math.max(soon, m.sent + DAY), key); // new requests: one mail a day at most
       if (kind === 'suppliers') q.again.run(Math.max(soon, m.sent + 60 * MIN), key);
     },
     async test(id) { return on && await send(core.user(id), 'test', {}, site, `test:${id}:${Date.now()}`) === 'ok'; },

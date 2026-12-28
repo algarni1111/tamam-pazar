@@ -40,7 +40,7 @@ async function ask(system, messages, schema, effort) {
 const trCache = { get: k => { const r = Q.getTr.get(sha(k)); return r && JSON.parse(r.json); }, set: (k, v) => Q.addTr.run(sha(k), JSON.stringify(v)) }, trBusy = new Map();
 
 let mail; const newId = () => randomBytes(9).toString('hex');
-const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
+const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review', 'wish'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
 const emailOf = id => Q.emailOf.get(id)?.email;
 mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE: vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';TYPE_T') });
 const meOut = id => { const u = core.call(id, 'me'); return u && { ...u, email: emailOf(id), mailOn: mail.on }; };
@@ -111,7 +111,7 @@ async function api(name, req, res, uid, token, ip) {
   }
   if (name === 'assist') { limit('b' + (uid || ip), uid ? 40 : 10, 'botbusy'); return Bot.assist(a, (n, x) => core.call(uid, n, x), ask); }
   if (name === 'translate') {
-    limit('t' + (uid || ip), uid ? 200 : 30, 'botbusy'); const key = [uid, a.talk, a.listing, a.lang].join('|'), before = trBusy.get(key) || Promise.resolve();
+    limit('t' + (uid || ip), uid ? 200 : 30, 'botbusy'); const key = [uid, a.talk, a.listing, a.wish, a.lang].join('|'), before = trBusy.get(key) || Promise.resolve();
     const job = before.catch(() => {}).then(() => Bot.translate(a, (n, x) => core.call(uid, n, x), ask, trCache)); trBusy.set(key, job); // one at a time, so the second finds the first in the cache
     try { return await job; } finally { if (trBusy.get(key) === job) trBusy.delete(key); }
   }

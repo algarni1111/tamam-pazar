@@ -70,7 +70,7 @@
   const iban = v => { v = String(v || '').replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('SA') && v.length !== 24) || (v.startsWith('TR') && v.length !== 26)) fail('iban'); let r = 0; for (const c of v.slice(4) + v.slice(0, 4)) for (const d of String(parseInt(c, 36))) r = (r * 10 + +d) % 97; return r === 1 ? v : fail('iban'); };
 
   function Core({ rows = {}, save = () => {}, now = Date.now, newId, photoOk = () => true, notify = () => {} }) {
-    const db = { user: new Map(), listing: new Map(), talk: new Map(), setting: new Map(), review: new Map() };
+    const db = { user: new Map(), listing: new Map(), talk: new Map(), setting: new Map(), review: new Map(), wish: new Map() };
     for (const k in db) for (const r of rows[k] || []) db[k].set(r.id, r);
     const put = (k, r) => { db[k].set(r.id, r); save(k, r); return r; };
     const get = (k, id) => db[k].get(typeof id === 'string' ? id : '') || fail('missing');
@@ -82,6 +82,11 @@
     const knows = (u, x) => !!u && (u.role === 'admin' || u.id === x.id || [...db.talk.values()].some(t => paid(t) && ((t.buyer === u.id && t.sup === x.id) || (t.sup === u.id && t.buyer === x.id))));
     const who = (u, x) => ({ no: x.no, role: x.role, city: x.city, ...(knows(u, x) && { company: x.company }) });
     const score = f => { const a = [...db.review.values()].filter(r => !r.hidden && f(r)), n = a.length, avg = k => Math.round(a.reduce((s, r) => s + r[k], 0) / n * 10) / 10; return n ? { n, q: avg('q'), m: avg('m'), d: avg('d'), avg: Math.round(a.reduce((s, r) => s + (r.q + r.m + r.d) / 3, 0) / n * 10) / 10 } : { n: 0 }; };
+    // A buyer's request: what they need, for suppliers to answer. It leaves the list after 60 days
+    const fresh = w => w.at > now() - 60 * 864e5, openWish = w => w.active && !w.hidden && fresh(w) && db.user.get(w.buyer)?.status === 'ok';
+    const answers = w => [...db.talk.values()].filter(t => t.wish === w.id);
+    const seeWish = (u, w) => { const { buyer, ...rest } = w, mine = u?.id === buyer; return { ...rest, mine, open: openWish(w), buyer: who(u, db.user.get(buyer)), offers: mine || u?.role === 'admin' ? answers(w).length : null, talk: u && answers(w).find(t => t.sup === u.id)?.id || null }; };
+    const sells = id => new Set([...db.listing.values()].filter(l => l.sup === id && live(l)).map(l => CAT_OF[l.type]));
     const record = x => ({ ...score(r => r.sup === x.id), deals: [...db.talk.values()].filter(t => t.sup === x.id && paid(t)).length, since: x.created });
     const names = t => [db.user.get(t.buyer).company, db.user.get(t.sup).company];
     const last = t => t.ev.reduce((a, e, i) => e.k === 'offer' ? i : a, -1);
@@ -91,7 +96,7 @@
     const unread = (u, t) => { const s = side(u, t); return t.ev.slice(t.seen[s]).filter(e => e.by !== s).length; };
     const seeTalk = (u, t, full) => {
       const me = side(u, t), other = db.user.get(me === 'buyer' ? t.sup : t.buyer), i = last(t);
-      const out = { id: t.id, listing: t.listing, snap: t.snap, status: t.status, updated: t.updated, me, other: who(u, other), unread: unread(u, t), n: t.ev.length, offer: { ...t.ev[i], i } };
+      const out = { id: t.id, listing: t.listing, wish: t.wish || null, snap: t.snap, status: t.status, updated: t.updated, me, other: who(u, other), unread: unread(u, t), n: t.ev.length, offer: { ...t.ev[i], i } };
       if (full) { out.ev = t.ev; out.record = me === 'buyer' ? record(other) : null; out.review = db.review.get(t.id) || null; out.canReview = me === 'buyer' && paid(t); }
       // Contact details open to both sides only once they agree
       // and the operator has received the commission
@@ -105,6 +110,7 @@
     const push = (t, me, e) => { t.ev.push({ by: me, at: now(), ...e }); t.seen[me] = t.ev.length; t.updated = now(); return put('talk', t); };
     const terms = (a, names) => ({ k: 'offer', price: num(a.price, .01, 100000), qty: num(a.qty, 1, 10000000, true), days: num(a.days, 1, 365, true), ...free(a.text, 1000, false, names) });
 
+    const snap = l => ({ type: l.type, unit: l.unit || 'pc', inco: l.inco || null, model: l.model, price: l.price, min: l.min, few: l.few || null, fewPrice: l.fewPrice || null, days: l.days, photo: l.photos[0] });
     const across = (t, me) => me === 'buyer' ? t.sup : t.buyer, admins = () => [...db.user.values()].filter(x => x.role === 'admin');
 
     const api = {
@@ -150,12 +156,32 @@
       },
       setListing(u, { id, active: on }) { need(u, 'supplier'); const l = get('listing', id); if (l.sup !== u.id) fail('missing'); l.active = !!on; return put('listing', l); },
 
+      /* buyers' requests. Anyone can read them; the buyer shows as a number and a city */
+      wishes: (u, { cat = '' } = {}) => [...db.wish.values()].filter(w => openWish(w) && (!cat || CAT_OF[w.type] === cat)).sort((a, b) => b.at - a.at).slice(0, 200).map(w => seeWish(u, w)),
+      myWishes: u => { need(u, 'buyer'); return [...db.wish.values()].filter(w => w.buyer === u.id).sort((a, b) => b.at - a.at).map(w => seeWish(u, w)); },
+      wish(u, { id }) { const w = get('wish', id), x = seeWish(u, w); if (!x.open && !x.mine && !x.talk && u?.role !== 'admin') fail('missing'); return x; },
+      saveWish(u, a) {
+        need(u, 'buyer'); const mine = [...db.wish.values()].filter(w => w.buyer === u.id); if (mine.filter(openWish).length >= 20 || mine.length >= 300) fail('long');
+        const w = put('wish', { id: newId(), buyer: u.id, type: pick(a.type, TYPES), hid: false, ...free(a.text, 600, true, [u.company]), qty: num(a.qty, 1, 10000000, true), unit: pick(a.unit || 'pc', UNITS), price: opt(a.price, .01, 100000), active: true, hidden: false, at: now() });
+        for (const x of db.user.values()) if (x.role === 'supplier' && x.status === 'ok' && sells(x.id).has(CAT_OF[w.type])) notify('wishes', x.id);
+        return seeWish(u, w);
+      },
+      // Opening an expired request again starts a new 60 days
+      setWish(u, { id, active: on }) { need(u, 'buyer'); const w = get('wish', id); if (w.buyer !== u.id) fail('missing'); if (on && !openWish(w) && [...db.wish.values()].filter(x => x.buyer === u.id && openWish(x)).length >= 20) fail('long'); w.active = !!on; if (on && !fresh(w)) w.at = now(); put('wish', w); return seeWish(u, w); },
+      // The supplier answers with goods of the same section. That opens a normal negotiation, once per request
+      answerWish(u, a) {
+        need(u, 'supplier'); if (u.status !== 'ok') fail('role'); const w = get('wish', a.id), l = get('listing', a.listing); if (!openWish(w) || l.sup !== u.id || !live(l)) fail('missing'); if (CAT_OF[l.type] !== CAT_OF[w.type]) fail('choice');
+        const dup = answers(w).find(t => t.sup === u.id) || [...db.talk.values()].find(t => t.listing === l.id && t.buyer === w.buyer && t.status === 'open'); if (dup) fail('exists', { id: dup.id });
+        const e = terms(a, [u.company, db.user.get(w.buyer).company]), t = { id: newId(), listing: l.id, wish: w.id, buyer: w.buyer, sup: u.id, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: snap(l) };
+        push(t, 'sup', e); notify('turn', t.buyer, t.id); return seeTalk(u, t, true);
+      },
+
       /* negotiation */
       open(u, a) {
         need(u, 'buyer'); const l = get('listing', a.listing); if (!live(l)) fail('missing');
         const dup = [...db.talk.values()].find(t => t.listing === l.id && t.buyer === u.id && t.status === 'open'); if (dup) fail('exists', { id: dup.id });
         const e = terms({ days: l.days, ...a }, [u.company, db.user.get(l.sup).company]);
-        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: { type: l.type, unit: l.unit || 'pc', inco: l.inco || null, model: l.model, price: l.price, min: l.min, few: l.few || null, fewPrice: l.fewPrice || null, days: l.days, photo: l.photos[0] } };
+        const t = { id: newId(), listing: l.id, buyer: u.id, sup: l.sup, status: 'open', seen: { buyer: 0, sup: 0 }, ev: [], snap: snap(l) };
         push(t, 'buyer', e); notify('turn', t.sup, t.id); return seeTalk(u, t, true);
       },
       talks: u => { active(u); return [...db.talk.values()].filter(t => t.buyer === u.id || t.sup === u.id).sort((a, b) => b.updated - a.updated).map(t => seeTalk(u, t)); },
@@ -177,7 +203,7 @@
       overview(u) {
         need(u, 'admin'); const talks = [...db.talk.values()];
         return { users: [...db.user.values()].filter(x => x.role !== 'admin' && !x.erased).sort((a, b) => b.created - a.created).map(x => ({ ...x, listings: [...db.listing.values()].filter(l => l.sup === x.id).length, talks: talks.filter(t => t.buyer === x.id || t.sup === x.id).length })),
-          listings: [...db.listing.values()].sort((a, b) => b.created - a.created).map(l => seeListing(u, l)), reviews: [...db.review.values()].sort((a, b) => b.at - a.at).slice(0, 100).map(r => ({ ...r, supplier: who(u, db.user.get(r.sup)), buyer: who(u, db.user.get(r.buyer)) })), open: talks.filter(t => t.status === 'open').length,
+          listings: [...db.listing.values()].sort((a, b) => b.created - a.created).map(l => seeListing(u, l)), wishes: [...db.wish.values()].sort((a, b) => b.at - a.at).slice(0, 100).map(w => seeWish(u, w)), reviews: [...db.review.values()].sort((a, b) => b.at - a.at).slice(0, 100).map(r => ({ ...r, supplier: who(u, db.user.get(r.sup)), buyer: who(u, db.user.get(r.buyer)) })), open: talks.filter(t => t.status === 'open').length,
           deals: talks.filter(t => t.status === 'deal').sort((a, b) => b.updated - a.updated).map(t => { const o = t.ev[last(t)]; return { id: t.id, snap: t.snap, at: t.updated, price: o.price, qty: o.qty, days: o.days, fee: t.fee || null, supplier: who(u, db.user.get(t.sup)), buyer: who(u, db.user.get(t.buyer)) }; }), bank: db.setting.get('bank') || null, site: db.setting.get('site') || null };
       },
       setUser(u, { id, status }) { need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing'); const first = x.status === 'pending' && status === 'ok'; x.status = pick(status, ['ok', 'blocked']); put('user', x); if (first) notify('approved', x.id); return x; },
@@ -187,6 +213,7 @@
         const mineT = [...db.talk.values()].filter(t => t.buyer === id || t.sup === id); if (mineT.some(t => t.sup === id && t.status === 'deal' && t.fee && !t.fee.paid)) fail('owes');
         for (const t of mineT) { const me = t.buyer === id ? 'buyer' : 'sup'; t.ev.forEach(e => { if (e.by === me && 'text' in e) e.text = ''; }); if (t.status === 'open') { push(t, me, { k: 'decline' }); t.status = 'closed'; notify('closed', across(t, me), t.id); } put('talk', t); }
         for (const r of db.review.values()) if (r.buyer === id) { r.text = ''; put('review', r); }
+        for (const w of db.wish.values()) if (w.buyer === id) { Object.assign(w, { text: '', active: false, hidden: true }); put('wish', w); }
         const kept = new Set([...db.talk.values()].map(t => t.snap.photo)), photos = [];
         for (const l of db.listing.values()) if (l.sup === id) { photos.push(...l.photos.filter(p => !kept.has(p))); Object.assign(l, { active: false, hidden: true, text: '', photos: l.photos.slice(0, 1) }); put('listing', l); }
         Object.assign(x, { company: '', name: '', phone: '', reg: '', status: 'blocked', erased: true }); put('user', x); return { photos };
@@ -196,12 +223,15 @@
       feePaid(u, { id }) { need(u, 'admin'); const t = get('talk', id); if (t.status !== 'deal' || !t.fee) fail('missing'); if (!t.fee.paid) { t.fee.paid = true; t.fee.at = now(); t.ev.push({ by: 'admin', at: now(), k: 'fee' }); t.updated = now(); put('talk', t); notify('contact', t.sup, t.id); notify('contact', t.buyer, t.id); } return true; },
       setBank(u, a) { need(u, 'admin'); return put('setting', { id: 'bank', bank: str(a.bank, 80, true), holder: str(a.holder, 80, true), iban: iban(a.iban) }); },
       hideReview(u, { id, hidden }) { need(u, 'admin'); const r = get('review', id); r.hidden = !!hidden; return put('review', r); },
+      hideWish(u, { id, hidden }) { need(u, 'admin'); const w = get('wish', id); w.hidden = !!hidden; put('wish', w); return true; },
       hideListing(u, { id, hidden }) { need(u, 'admin'); const l = get('listing', id); l.hidden = !!hidden; return put('listing', l); },
     };
 
     return {
       call: (userId, name, args) => { if (!Object.hasOwn(api, name)) fail('missing'); return structuredClone(api[name](userId ? db.user.get(userId) || null : null, args && typeof args === 'object' ? args : {})); },
       user: id => db.user.get(id), talk: id => db.talk.get(id), waiting: () => [...db.user.values()].filter(x => x.status === 'pending').length,
+      // Requests a supplier has goods for and has not answered, posted after a given time
+      wanted: (id, since) => { const s = sells(id); return [...db.wish.values()].filter(w => openWish(w) && w.at > since && s.has(CAT_OF[w.type]) && !answers(w).some(t => t.sup === id)).length; },
       // Suppliers wait for the operator's approval; buyers start at once
       addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true), name: str(a.name, 80, true), phone: phoneNo(a.phone), reg: str(a.reg, 40), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
     };

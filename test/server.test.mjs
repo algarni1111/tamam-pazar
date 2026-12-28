@@ -41,6 +41,20 @@ test('listings wait for approval, photos belong to their uploader', async () => 
   const s = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil'); assert.equal(s.email, 's@x.co'); await op('setUser', { id: s.id, status: 'ok' });
   const m = await anon('market'); assert.equal(m.length, 1); assert.ok(!JSON.stringify(m).includes('+90')); assert.equal(m[0].supplier.company, undefined); assert.equal(m[0].sup, undefined); assert.equal(m[0].supplier.no, 101); assert.equal((await op('market'))[0].supplier.company, 'Sirin Tekstil'); assert.equal((await anon('market', { q: 'tekstil' })).length, 0); assert.equal((await anon('market', { q: '101' })).length, 1); assert.equal((await sup2('saveListing', { ...l, id: L })).error, 'missing');
 });
+test('requests: a buyer asks, a supplier of that section answers', async () => {
+  const w0 = { type: 'evening', text: 'فساتين سهرة، واتساب 0551234567', qty: 80, price: 40 };
+  assert.equal((await anon('saveWish', w0)).error, 'login'); assert.equal((await sup('saveWish', w0)).error, 'role'); assert.equal((await buy('saveWish', { ...w0, text: ' ' })).error, 'required'); assert.equal((await buy('saveWish', { ...w0, qty: 0 })).error, 'number'); assert.equal((await buy('saveWish', { ...w0, type: 'x' })).error, 'choice');
+  const far = await buy('saveWish', w0); assert.equal(far.hid, true); assert.ok(!far.text.includes('055'));
+  const w = await buy('saveWish', { type: 'kidSet', text: 'أطقم أطفال صيفية', qty: 90 }); await got('s@x.co', /Bölümünüzde yeni alıcı/, 'talep: 1'); assert.equal(mails.filter(m => m.to[0] === 's2@x.co' && /talep/.test(m.subject)).length, 0);
+  const list = await anon('wishes'); assert.equal(list.length, 2); assert.ok(!/\+966|"company"|b@x/.test(JSON.stringify(list))); assert.equal(list[0].offers, null); assert.equal((await anon('wishes', { cat: 'kids' })).length, 1);
+  const a = { id: w.id, listing: L, price: 9, qty: 90, days: 20 };
+  for (const [c, e] of [[anon, 'login'], [buy2, 'role'], [sup2, 'role']]) assert.equal((await c('answerWish', a)).error, e);
+  assert.equal((await sup('answerWish', { ...a, id: far.id })).error, 'choice');
+  const t = await sup('answerWish', a); assert.equal(t.wish, w.id); assert.equal(t.me, 'sup'); assert.equal((await sup('answerWish', a)).id, t.id); assert.equal((await sup('accept', { id: t.id, i: 0 })).error, 'own');
+  assert.equal((await buy('me')).unread, 1); assert.equal((await buy('myWishes')).find(x => x.id === w.id).offers, 1); assert.equal((await sup('wish', { id: w.id })).talk, t.id); assert.ok(!JSON.stringify(await buy('talk', { id: t.id })).includes('+90'));
+  assert.equal((await buy2('setWish', { id: w.id, active: false })).error, 'missing'); await buy('setWish', { id: w.id, active: false }); assert.equal((await anon('wish', { id: w.id })).error, 'missing'); assert.equal((await sup('wish', { id: w.id })).open, false); assert.equal((await sup('answerWish', a)).error, 'missing');
+  await buy('decline', { id: t.id }); for (const c of [buy, sup]) await c('talk', { id: t.id, seen: true }); assert.equal((await buy('hideWish', { id: far.id, hidden: true })).error, 'role'); await op('hideWish', { id: far.id, hidden: true }); await buy('setWish', { id: far.id, active: true }); assert.equal((await anon('wishes')).length, 0);
+});
 test('negotiation', async () => {
   assert.equal((await anon('open', { listing: L, price: 7, qty: 100 })).error, 'login');
   T = (await buy('open', { listing: L, price: 7.5, qty: 120 })).id; assert.equal((await buy('open', { listing: L, price: 7, qty: 1 })).error, 'exists');
