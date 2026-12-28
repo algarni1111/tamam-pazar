@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/server.test.mjs test/backup.test.mjs",
+    "test": "node --test test/server.test.mjs test/backup.test.mjs test/telegram.test.mjs",
     "check": "sh tools/build-demo.sh && node test/browser.cjs"
   },
   "dependencies": {

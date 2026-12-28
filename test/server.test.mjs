@@ -70,7 +70,7 @@ test('negotiation', async () => {
   for (const c of [buy2, op, anon]) assert.ok((await c('translate', { talk: T, lang: 'ar' })).error); assert.equal(seen.length, 0);
   const [m] = await Promise.all([buy('translate', { talk: T, lang: 'ar' }), buy('translate', { talk: T, lang: 'ar' })]); assert.equal(seen.length, 1); assert.deepEqual(Object.values(m).map(x => x.warn), [false, false, false, true]);
   assert.deepEqual(await sup('translate', { talk: T, lang: 'tr' }), {}); assert.equal(seen.length, 1);
-  assert.deepEqual(await anon('features'), { tr: true, bot: true });
+  assert.deepEqual(await anon('features'), { tr: true, bot: true, channel: '' });
   // assistant: sees what the person sees, unknown goods dropped, no phone numbers
   const h = await buy('assist', { talk: T, lang: 'ar', text: 'اقترح', history: [{ role: 'assistant', text: 'x' }, { role: 'user', text: 'a' }, { role: 'assistant', text: 'b' }] });
   assert.equal(h.goods.length, 1); assert.deepEqual(h.offer, { price: 8.26, qty: 120, days: 18 }); assert.ok(!JSON.stringify(seen).includes('+90')); assert.ok(!JSON.stringify(seen).includes('Tekstil')); assert.deepEqual(seen.at(-1).messages.map(x => x.role), ['user', 'assistant', 'user']); assert.ok(!seen.at(-1).messages.at(-1).content.includes('<b>'));

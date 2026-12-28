@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite'; import { createRequire } from 'node:module';
 const { Core } = createRequire(import.meta.url)('./public/core.js'), Bot = createRequire(import.meta.url)('./bot.js');
-import { Mail } from './mail.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm';
+import { Mail } from './mail.mjs'; import { Telegram } from './telegram.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm';
 
 const env = process.env, here = import.meta.dirname, data = path.resolve(env.DATA_DIR || path.join(here, 'data')), pub = path.join(here, 'public');
 const secure = env.NODE_ENV === 'production', DAY = 864e5;
@@ -43,7 +43,10 @@ const trCache = { get: k => { const r = Q.getTr.get(sha(k)); return r && JSON.pa
 let mail; const newId = () => randomBytes(9).toString('hex');
 const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review', 'wish'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
 const emailOf = id => Q.emailOf.get(id)?.email;
-mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE: vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';TYPE_T') });
+const { TYPE_T: TYPE, UNIT_T: UNIT } = vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';({ TYPE_T, UNIT_T })');
+mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE });
+// The channel sees what a visitor sees
+const guest = (n, a) => core.call(null, n, a), telegram = Telegram({ sql, env, TYPE, UNIT, open: () => guest('wishes'), wish: id => { try { return guest('wish', { id }); } catch { return null; } }, translate: async id => claude && (await Bot.translate({ wish: id, lang: 'tr' }, guest, ask, trCache))[0]?.text });
 const meOut = id => { const u = core.call(id, 'me'); return u && { ...u, email: emailOf(id), mailOn: mail.on }; };
 
 const backup = Backup({ sql, data, env });
@@ -110,7 +113,7 @@ async function api(name, req, res, uid, token, ip) {
     const { photos } = core.call(uid, 'erase', a); Q.delAll.run(a.id); Q.delLogin.run(a.id); mail.wipe(a.id); Q.clearTr.run(); // the translation cache may hold this person's words
     for (const p of photos) if (Q.photo.get(p)) { Q.delPhoto.run(p); fs.rmSync(path.join(data, 'photos', p), { force: true }); } return true;
   }
-  if (name === 'features') return { tr: !!claude, bot: helper };
+  if (name === 'features') return { tr: !!claude, bot: helper, channel: telegram.link };
   if (name === 'assist') { if (!helper) fail('nobot', 503); limit('b' + (uid || ip), uid ? 40 : 10, 'botbusy'); return Bot.assist(a, (n, x) => core.call(uid, n, x), ask); }
   if (name === 'translate') {
     limit('t' + (uid || ip), uid ? 200 : 30, 'botbusy'); const key = [uid, a.talk, a.listing, a.wish, a.lang].join('|'), before = trBusy.get(key) || Promise.resolve();
@@ -118,7 +121,7 @@ async function api(name, req, res, uid, token, ip) {
     try { return await job; } finally { if (trBusy.get(key) === job) trBusy.delete(key); }
   }
   const out = core.call(uid, name, a);
-  if (name === 'overview') { const m = new Map(Q.emails.all().map(x => [x.user, x.email])); out.users.forEach(u => u.email = m.get(u.id)); out.backup = backup.state(); }
+  if (name === 'overview') { const m = new Map(Q.emails.all().map(x => [x.user, x.email])); out.users.forEach(u => u.email = m.get(u.id)); out.backup = backup.state(); out.telegram = telegram.state(); }
   return out;
 }
 
