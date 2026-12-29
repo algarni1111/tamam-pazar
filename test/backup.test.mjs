@@ -28,7 +28,7 @@ test('files open only with the password and under their own name', async () => {
 });
 test('back up, lose everything, restore', async () => {
   const one = await site(dir(), ADMIN), op = one.client(), sup = one.client(); await op('login', { email: 'op@x.co', password: 'operator-pass-1' });
-  await sup('register', { agree: true, role: 'supplier', email: 's@x.co', password: 'long-enough-1', company: 'Sirin Tekstil', city: 'Bursa', name: 'Elif', phone: '+905551112233' });
+  await sup('register', { agree: true, role: 'supplier', email: 's@x.co', password: 'long-enough-1', company: 'Sirin Tekstil', reg: '1234567890', city: 'Bursa', name: 'Elif', phone: '+905551112233' });
   const photos = []; for (let i = 0; i < 5; i++) photos.push((await sup('photo', 0, png)).id);
   assert.equal((await sup('backupNow')).error, 'role'); assert.equal((await op('overview')).backup.ok, 0); assert.equal(await op('backupNow'), true);
   const s = (await op('overview')).backup; assert.ok(s.on && !s.late && !s.error && Date.now() - s.ok < 1e4); assert.equal([...files.keys()].filter(x => x.startsWith('photos/')).length, 5);

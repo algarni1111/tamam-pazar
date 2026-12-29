@@ -3,7 +3,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'; import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite'; import { createRequire } from 'node:module';
 const { Core } = createRequire(import.meta.url)('./public/core.js'), Bot = createRequire(import.meta.url)('./bot.js');
-import { Mail } from './mail.mjs'; import { Telegram } from './telegram.mjs'; import { Pages } from './pages.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm';
+import { Mail } from './mail.mjs'; import { Telegram } from './telegram.mjs'; import { Pages } from './pages.mjs'; import { Backup, restore } from './backup.mjs'; import vm from 'node:vm'; import { gzipSync } from 'node:zlib';
 
 const env = process.env, here = import.meta.dirname, data = path.resolve(env.DATA_DIR || path.join(here, 'data')), pub = path.join(here, 'public');
 const secure = env.NODE_ENV === 'production', DAY = 864e5;
@@ -77,7 +77,10 @@ const start = (res, user) => { const t = randomBytes(32).toString('hex'); Q.addS
 
 const files = Object.fromEntries(fs.readdirSync(pub, { recursive: true }).filter(f => fs.statSync(path.join(pub, f)).isFile()).map(f => ['/' + f.replaceAll('\\', '/'), path.join(pub, f)]));
 files['/'] = files['/index.html'];
+// Text files are kept compressed: a third of the size on a slow phone line
+const packed = new Map(Object.values(files).filter(f => /\.(html|js|css|svg)$/.test(f)).map(f => [f, gzipSync(fs.readFileSync(f), { level: 9 })])), zips = req => /\bgzip\b/.test(req.headers['accept-encoding'] || '');
 const landing = Pages({ index: fs.readFileSync(files['/'], 'utf8'), market: a => guest('market', a), TYPE, UNIT, NEED, CAT_NEED, BRAND });
+const LOST = '<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>الصفحة غير موجودة</title><body style="font-family:Tahoma,Arial,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;line-height:1.8"><h1 style="font-size:24px">الصفحة غير موجودة</h1><p><a href="/">افتح تمام بازار</a></p><p lang="tr" dir="ltr">Sayfa bulunamadı. <a href="/">Tamam Pazar’ı açın</a></p>';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'", ...(secure && { 'strict-transport-security': 'max-age=31536000' }) };
 
@@ -140,7 +143,9 @@ export const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') fail('type', 405);
     const made = landing(url); if (made) { res.writeHead(200, { 'content-type': made.type, 'cache-control': 'no-cache' }).end(req.method === 'HEAD' ? undefined : made.body); return; }
     const id = /^\/photo\/([0-9a-f]{18})$/.exec(url)?.[1], p = id && Q.photo.get(id), f = p ? path.join(data, 'photos', id) : files[url];
-    if (!f) { res.writeHead(404).end('Not found'); return; }
+    if (!f) { res.writeHead(404, { 'content-type': TYPES.html }).end(LOST); return; }
+    const small = !p && packed.get(f); if (small) res.setHeader('vary', 'accept-encoding');
+    if (small && zips(req)) { res.writeHead(200, { 'content-type': TYPES[f.split('.').pop()], 'content-encoding': 'gzip', 'content-length': small.length, 'cache-control': 'no-cache' }).end(req.method === 'HEAD' ? undefined : small); return; }
     res.writeHead(200, { 'content-type': p ? p.type : TYPES[f.split('.').pop()] || 'application/octet-stream', 'cache-control': p ? 'public, max-age=31536000, immutable' : /\.(webp|jpg)$/.test(f) ? 'public, max-age=604800' : 'no-cache' });
     if (req.method === 'HEAD') res.end(); else fs.createReadStream(f).on('error', () => res.destroy()).pipe(res);
   } catch (e) {

@@ -5,6 +5,8 @@ const TEXT = {
   offer: [d => ['وصلك عرض جديد', `عرض جديد على ${d.item}: ${d.terms}.`, 'افتح العرض ورد عليه'], d => ['Yeni bir teklif aldınız', `${d.item} için yeni teklif: ${d.terms}.`, 'Teklifi aç ve yanıtla']],
   message: [d => ['وصلتك رسالة جديدة', `رسالة جديدة في مفاوضتك على ${d.item}.`, 'اقرأ الرسالة'], d => ['Yeni bir mesajınız var', `${d.item} pazarlığınızda yeni bir mesaj var.`, 'Mesajı oku']],
   pay: [d => ['تم الاتفاق، وبقيت العمولة', `اتفقتما على ${d.item}: ${d.terms}. عمولة المنصة ${d.fee}. بيانات التحويل في صفحة الاتفاق داخل الموقع فقط، ولا نرسلها بالبريد.`, 'افتح الاتفاق'], d => ['Anlaşma sağlandı, komisyon bekleniyor', `${d.item} için anlaştınız: ${d.terms}. Platform komisyonu: ${d.fee}. Havale bilgileri yalnızca sitedeki anlaşma sayfasındadır, e-posta ile göndermeyiz.`, 'Anlaşmayı aç']],
+  late: [d => ['بقي يومان على موعد العمولة', `لم تصل بعد عمولة اتفاقك على ${d.item}: ${d.fee}. إذا لم تصل خلال 7 أيام من الاتفاق يستطيع التاجر إلغاءه. إذا حوّلتها فتجاهل هذه الرسالة.`, 'افتح الاتفاق'], d => ['Komisyon için iki gün kaldı', `${d.item} anlaşmanızın komisyonu henüz ulaşmadı: ${d.fee}. Anlaşmadan sonraki 7 gün içinde ulaşmazsa alıcı anlaşmayı iptal edebilir. Havaleyi yaptıysanız bu mesajı dikkate almayın.`, 'Anlaşmayı aç']],
+  void: [d => ['أُلغي الاتفاق', `أُلغي اتفاقك على ${d.item}. التفاصيل في صفحة الاتفاق.`, 'افتح الاتفاق'], d => ['Anlaşma iptal edildi', `${d.item} anlaşmanız iptal edildi. Ayrıntılar anlaşma sayfasında.`, 'Anlaşmayı aç']],
   deal: [d => ['وافق المورّد على عرضك', `تم الاتفاق على ${d.item}: ${d.terms}. تظهر لك بيانات المورّد بعد أن يدفع عمولة المنصة. أنت لا تدفع للمنصة شيئًا.`, 'افتح الاتفاق'], d => ['Tedarikçi teklifinizi kabul etti', `${d.item} için anlaşma sağlandı: ${d.terms}. Tedarikçi komisyonu ödeyince iletişim bilgileri açılır. Siz platforma ödeme yapmazsınız.`, 'Anlaşmayı aç']],
   closed: [d => ['انتهت المفاوضة دون اتفاق', `أنهى الطرف الآخر المفاوضة على ${d.item}.`, 'افتح المفاوضة'], d => ['Pazarlık anlaşma olmadan bitti', `Karşı taraf ${d.item} pazarlığını sonlandırdı.`, 'Pazarlığı aç']],
   contact: [d => ['ظهرت بيانات التواصل', `وصلت العمولة. تجد اسم الطرف الآخر ورقمه في صفحة الاتفاق على ${d.item}.`, 'افتح بيانات التواصل'], d => ['İletişim bilgileri açıldı', `Komisyon ulaştı. Karşı tarafın adı ve telefonu ${d.item} anlaşma sayfasında.`, 'İletişim bilgilerini aç']],
@@ -13,6 +15,7 @@ const TEXT = {
   suppliers: [d => ['موردون بانتظار موافقتك', `عدد الموردين المنتظرين: ${d.count}.`, 'راجع الحسابات'], d => ['Onay bekleyen tedarikçiler', `Bekleyen tedarikçi sayısı: ${d.count}.`, 'Hesapları incele']],
   wishes: [d => ['تجار يطلبون من قسمك', `طلبات جديدة تناسب بضاعتك: ${d.count}. افتح الطلب وقدّم سعرك.`, 'افتح الطلبات'], d => ['Bölümünüzde yeni alıcı talepleri var', `Ürünlerinize uygun yeni talep: ${d.count}. Talebi açıp fiyat verin.`, 'Talepleri aç']],
   adminDeal: [d => ['صفقة جديدة في منصتك', `اتفاق على ${d.item}: ${d.terms}. عمولتك ${d.fee}، ورقم الاتفاق ${d.ref}. أكّد وصولها من لوحتك بعد أن تراها في حسابك البنكي.`, 'افتح لوحة الإدارة'], d => ['Yeni anlaşma', `${d.item}: ${d.terms}. Komisyon ${d.fee}, anlaşma no ${d.ref}. Banka hesabınıza ulaşınca panelden onaylayın.`, 'Yönetim panelini aç']],
+  sent: [d => ['مورّد حوّل العمولة', `ذكر المورّد أنه حوّل ${d.fee} للاتفاق رقم ${d.ref}. راجع حسابك البنكي ثم أكّد وصولها من لوحتك.`, 'افتح لوحة الإدارة'], d => ['Tedarikçi komisyonu gönderdiğini bildirdi', `Anlaşma no ${d.ref}, tutar ${d.fee}. Banka hesabınızı kontrol edip panelden onaylayın.`, 'Yönetim panelini aç']],
   test: [() => ['رسالة تجربة', 'التنبيه بالبريد يعمل. ستصلك العروض والرسائل على هذا العنوان.', 'افتح الموقع'], () => ['Deneme mesajı', 'E-posta bildirimleri çalışıyor. Teklifler ve mesajlar bu adrese gelecek.', 'Siteyi aç']],
 };
 export const compose = (kind, L, d, link, site) => {
@@ -28,7 +31,7 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
   if (!on && (env.RESEND_API_KEY || env.MAIL_FROM)) console.error('Email is off: set RESEND_API_KEY, MAIL_FROM and SITE_URL (like https://example.com) together');
   if (on && prod && !site.startsWith('https:')) console.error('SITE_URL should start with https://');
   const HOLD = Number(env.MAIL_DELAY ?? 120) * 1000; // a person who is on the page reads it there and gets no mail
-  const usd = v => '$' + new Intl.NumberFormat('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(v);
+  const usd = (v, L) => '$' + new Intl.NumberFormat(L ? 'tr-TR' : 'en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(v);
   const seen = (t, u) => t.seen[t.buyer === u ? 'buyer' : 'sup'];
 
   async function send(user, kind, data, link, key) {
@@ -46,10 +49,10 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
     if (m.kind === 'suppliers') { const count = core.waiting(); return count ? [u, 'suppliers', { count }, 'admin'] : null; }
     if (m.kind === 'wishes') { const count = core.wanted(u.id, m.sent || 0); return count ? [u, 'wishes', { count }, 'wants'] : null; }
     const t = core.talk(m.ref); if (!t) return null;
-    const L = u.lang === 'tr' || (!u.lang && u.role === 'supplier') ? 1 : 0, o = t.ev.findLast(e => e.k === 'offer'), iso = x => L ? x : `\u2066${x}\u2069`, d = { item: `${TYPE[t.snap.type]?.[L] || ''} ${L ? t.snap.model : `\u2068${t.snap.model}\u2069`}`.trim(), terms: iso(`${usd(o.price)} × ${o.qty}`), fee: t.fee ? iso(usd(t.fee.amount)) : '', ref: iso(t.id.slice(0, 8)) };
+    const L = u.lang === 'tr' || (!u.lang && u.role === 'supplier') ? 1 : 0, o = t.ev.findLast(e => e.k === 'offer'), iso = x => L ? x : `\u2066${x}\u2069`, d = { item: `${TYPE[t.snap.type]?.[L] || ''} ${L ? t.snap.model : `\u2068${t.snap.model}\u2069`}`.trim(), terms: iso(`${usd(o.price, L)} × ${o.qty}`), fee: t.fee ? iso(usd(t.fee.amount, L)) : '', ref: iso(t.id.slice(0, 8)) };
     if (m.kind === 'turn') { const news = t.ev.slice(seen(t, u.id)).filter(e => e.by !== (t.buyer === u.id ? 'buyer' : 'sup')); if (t.status !== 'open' || !news.length) return null; return [u, news.some(e => e.k === 'offer') ? 'offer' : 'message', d, 't-' + t.id]; }
-    if (/^(pay|adminDeal)$/.test(m.kind) && t.fee?.paid) return null;
-    return [u, m.kind, d, m.kind === 'adminDeal' ? 'admin' : 't-' + t.id];
+    if (/^(pay|late|deal|sent|adminDeal)$/.test(m.kind) && (t.status !== 'deal' || m.kind !== 'deal' && t.fee?.paid || m.kind === 'late' && t.fee?.sent)) return null;
+    return [u, m.kind, d, /^(sent|adminDeal)$/.test(m.kind) ? 'admin' : 't-' + t.id];
   }
   let busy = false;
   async function tick() {
@@ -65,7 +68,7 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
   return {
     on, wipe: id => q.wipe.run(id),
     note(kind, user, ref) {
-      if (!on) return; const now = Date.now(), key = `${kind}:${ref || ''}:${user}`, m = q.get.get(key), soon = now + (/^(turn|suppliers|wishes)$/.test(kind) ? HOLD : 0);
+      if (!on) return; const now = Date.now(), key = `${kind}:${ref || ''}:${user}`, m = q.get.get(key), soon = now + (/^(turn|suppliers|wishes)$/.test(kind) ? HOLD : kind === 'late' ? 5 * DAY : 0);
       if (!m) { q.add.run(key, user, kind, ref || null, soon); return; }
       const opened = kind === 'turn' && m.sent && seen(core.talk(ref), user) >= m.mark;
       if (m.due && !(opened && m.due > soon && !m.tries)) return;            // already waiting to go

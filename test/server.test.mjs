@@ -16,7 +16,7 @@ const { server } = await import('../server.mjs'); if (!server.listening) await n
 const base = `http://localhost:${server.address().port}`;
 const client = () => { let c = ''; const f = async (n, a = {}, o) => { const r = await fetch(`${base}/api/${n}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: c }, body: JSON.stringify(a), ...o && { ...o, headers: { ...o.headers, cookie: c } } }); const s = r.headers.get('set-cookie'); if (s) c = s.split(';')[0]; const j = await r.json(); return r.ok ? j : { status: r.status, ...j }; }; return f; };
 const sup = client(), sup2 = client(), buy = client(), buy2 = client(), op = client(), anon = client();
-const P = { agree: true, password: 'long-enough-1', city: 'x', name: 'n' };
+const P = { agree: true, reg: '1234567890', password: 'long-enough-1', city: 'x', name: 'n' };
 const png = Buffer.from('89504e470d0a1a0a00000000', 'hex'); let L, photo, T;
 test.after(() => { server.close(); fake.close(); post.close(); });
 
@@ -62,7 +62,7 @@ test('negotiation', async () => {
   for (const c of [buy2, sup2, op]) assert.equal((await c('talk', { id: T })).error, 'missing');
   assert.equal((await sup('me')).unread, 1); let t = await sup('talk', { id: T, seen: true }); assert.equal(t.contact, undefined); assert.ok(!JSON.stringify(t).includes('+966')); assert.equal((await sup('me')).unread, 0);
   await sup('offer', { id: T, price: 9, qty: 120, days: 18 }); await sup('offer', { id: T, price: 8.8, qty: 120, days: 18 });
-  const h0 = (await sup('say', { id: T, text: 'Biz ŞİRİN değil, sırın  TEKSTİL firmasıyız' })).ev.at(-1); assert.equal(h0.text, 'Biz ŞİRİN değil, ••• firmasıyız'); assert.equal((await buy('talk', { id: T })).other.company, undefined); assert.equal((await buy('review', { id: T, q: 5, m: 5, d: 5 })).error, 'missing');
+  const h0 = (await sup('say', { id: T, text: 'Biz ŞİRİN değil, sırın  TEKSTİL firmasıyız' })).ev.at(-1); assert.equal(h0.text, 'Biz ŞİRİN değil, ••• firmasıyız'); assert.equal((await buy('talk', { id: T })).other.company, undefined); assert.equal((await buy('review', { id: T, came: 'yes', q: 5, m: 5, d: 5 })).error, 'missing');
   const h1 = (await sup('say', { id: T, text: 'WhatsApp 0555 111 22 33' })).ev.at(-1); assert.deepEqual([h1.text, h1.hid], ['WhatsApp •••', true]);
   assert.equal((await buy('accept', { id: T, i: 1 })).error, 'changed'); await buy('say', { id: T, phrase: 'sample' });
   // translator: only the parties, only the other side's words, cached, wrong numbers flagged
@@ -76,15 +76,16 @@ test('negotiation', async () => {
   assert.equal(h.goods.length, 1); assert.deepEqual(h.offer, { price: 8.26, qty: 120, days: 18 }); assert.ok(!JSON.stringify(seen).includes('+90')); assert.ok(!JSON.stringify(seen).includes('Tekstil')); assert.deepEqual(seen.at(-1).messages.map(x => x.role), ['user', 'assistant', 'user']); assert.ok(!seen.at(-1).messages.at(-1).content.includes('<b>'));
   assert.equal((await buy2('assist', { talk: T, text: 'x' })).error, 'missing'); assert.equal((await anon('assist', { text: 'كيف؟' })).offer, null);
   mode = 'refusal'; assert.equal((await buy('assist', { text: 'x' })).error, 'bot'); mode = 'down'; assert.equal((await buy('assist', { text: 'x' })).error, 'bot'); mode = 'ok';
-  t = await buy('accept', { id: T, i: 2 }); assert.equal(t.status, 'deal'); assert.equal(t.contact, undefined); assert.deepEqual(t.fee, { paid: false });
+  t = await buy('accept', { id: T, i: 2 }); assert.equal(t.status, 'deal'); assert.equal(t.contact, undefined); assert.equal(t.fee.paid, false); assert.equal(t.fee.amount, undefined); assert.equal(t.fee.bank, undefined);
   // commission: supplier sees the amount and the bank account, contacts open only when the operator confirms
   assert.equal((await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7518' })).error, 'iban'); assert.equal((await sup('setBank', {})).error, 'role');
   await op('setBank', { bank: 'B', holder: 'H', iban: 'SA03 8000 0000 6080 1016 7519' }); let f = await sup('talk', { id: T }); assert.equal(f.fee.amount, 26.4); assert.equal(f.fee.bank.iban, 'SA0380000000608010167519'); assert.equal(f.contact, undefined);
   assert.equal((await sup('feePaid', { id: T })).error, 'role'); assert.equal((await buy('feePaid', { id: T })).error, 'role'); assert.equal(await op('feePaid', { id: T }), true); await op('feePaid', { id: T });
   t = await buy('talk', { id: T }); assert.equal(t.ev.filter(e => e.k === 'fee').length, 1); assert.equal(t.contact.phone, '+905551112233'); assert.equal((await sup('talk', { id: T })).contact.phone, '+966551234567'); assert.equal(t.contact.company, 'Sirin Tekstil'); assert.equal((await buy('market'))[0].supplier.company, 'Sirin Tekstil'); assert.equal((await buy2('market'))[0].supplier.company, undefined);
   // ratings: only the buyer of a completed deal, one per deal, operator can hide
-  for (const c of [buy2, sup, op, anon]) assert.ok((await c('review', { id: T, q: 5, m: 5, d: 5 })).error); assert.equal((await buy('review', { id: T, q: 6, m: 5, d: 5 })).error, 'number');
-  await buy('review', { id: T, q: 5, m: 4, d: 3, text: 'x' }); await buy('review', { id: T, q: 5, m: 5, d: 2, text: 'جيد 0551234567' });
+  assert.equal((await buy('review', { id: T, came: 'no', q: 1, m: 1, d: 1 })).error, 'wait'); assert.equal((await buy('review', { id: T, q: 1, m: 1, d: 1 })).error, 'choice');
+  for (const c of [buy2, sup, op, anon]) assert.ok((await c('review', { id: T, came: 'yes', q: 5, m: 5, d: 5 })).error); assert.equal((await buy('review', { id: T, came: 'yes', q: 6, m: 5, d: 5 })).error, 'number');
+  await buy('review', { id: T, came: 'yes', q: 5, m: 4, d: 3, text: 'x' }); await buy('review', { id: T, came: 'yes', q: 5, m: 5, d: 2, text: 'جيد 0551234567' });
   let g = await anon('listing', { id: L }); assert.deepEqual(g.score, { n: 1, q: 5, m: 5, d: 2, avg: 4 }); assert.equal(g.reviews[0].text, 'جيد •••'); assert.equal(g.reviews[0].buyer, undefined); assert.equal(g.record.deals, 1); assert.equal((await sup('talk', { id: T })).ev.filter(e => e.k === 'review').length, 1);
   assert.equal((await sup('hideReview', { id: T, hidden: true })).error, 'role'); await op('hideReview', { id: T, hidden: true }); g = await anon('listing', { id: L }); assert.equal(g.score.n + g.reviews.length, 0); await op('hideReview', { id: T, hidden: false });
   assert.equal((await sup('offer', { id: T, price: 1, qty: 1, days: 1 })).error, 'closed');
@@ -111,14 +112,50 @@ test('email alerts', async () => {
   const T3 = (await buy('open', { listing: L, price: 6, qty: 60 })).id; await sup('accept', { id: T3, i: 0 }); await got('b@x.co', /وافق المورّد/, T3); assert.ok((await got('s@x.co', /komisyon/, T3)).text.includes('$9')); await got('op@x.co', /صفقة جديدة/, T3.slice(0, 8)); const sid = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil').id; assert.equal((await op('erase', { id: sid })).error, 'owes'); await op('feePaid', { id: T3 });
   const all = JSON.stringify(mails); for (const x of ['WhatsApp', 'pamuk', 'secret', '+966', '+90', 'Sirin', 'SA03']) assert.ok(!all.includes(x), x + ' leaked into a mail');
 });
+test('deals that fall through', async () => {
+  const { createRequire } = await import('node:module'), { Core } = createRequire(import.meta.url)('../public/core.js');
+  let n = 0, t = 1e12; const sent = [], c = Core({ newId: () => 'i' + ++n, now: () => t, notify: (...a) => sent.push(a.slice(0, 2).join(' ')) }), no = (code, f) => assert.throws(f, { code });
+  const A = c.addUser({ company: 'Adm', city: '-', name: 'a', phone: '+10000000000' }, 'admin').id, Q = { ...P, phone: '+905551112233' };
+  no('required', () => c.addUser({ ...Q, reg: '', role: 'supplier', company: 'No tax' })); const s = c.addUser({ ...Q, role: 'supplier', company: 'Supp' }).id, b = c.addUser({ ...Q, reg: '', role: 'buyer', company: 'Buyy' }).id; c.call(A, 'setUser', { id: s, status: 'ok' });
+  const deal = () => { const l = c.call(s, 'saveListing', { tr: true, type: 'towel', model: 'M', fabric: 'cotton', sizes: '1', price: 5, min: 100, days: 5, photos: ['p'] }).id, x = c.call(b, 'open', { listing: l, price: 4, qty: 100 }).id; c.call(s, 'accept', { id: x, i: 0 }); return x; };
+  // the buyer can leave only after the seven days, and only while the commission is unpaid
+  const a = deal(); assert.equal(c.call(b, 'talk', { id: a }).fee.late, false); assert.equal(c.call(b, 'talk', { id: a }).fee.amount, undefined); t += 7 * 864e5; no('early', () => c.call(b, 'cancel', { id: a })); t++; assert.equal(c.call(b, 'talk', { id: a }).fee.late, true); assert.equal(c.call(A, 'overview').deals[0].late, true);
+  no('role', () => c.call(s, 'cancel', { id: a })); const r = c.call(b, 'cancel', { id: a }); assert.deepEqual([r.status, r.fee, r.contact, r.ev.at(-1).k], ['closed', undefined, undefined, 'void']); assert.ok(sent.includes('void ' + s)); no('closed', () => c.call(b, 'cancel', { id: a })); no('missing', () => c.call(A, 'feePaid', { id: a }));
+  const p = deal(); c.call(A, 'feePaid', { id: p }); t += 9 * 864e5; no('closed', () => c.call(b, 'cancel', { id: p })); assert.ok(c.call(b, 'talk', { id: p }).contact);
+  // the operator can undo any deal that was not rated
+  no('role', () => c.call(b, 'voidDeal', { id: p })); c.call(A, 'voidDeal', { id: p }); const q = c.call(b, 'talk', { id: p }); assert.deepEqual([q.status, q.contact, q.canReview, q.other.company, q.ev.at(-1).back], ['closed', undefined, false, undefined, true]); assert.equal(c.call(A, 'overview').deals.length, 0);
+  const d = deal(); c.call(A, 'feePaid', { id: d }); c.call(b, 'review', { id: d, came: 'yes', q: 1, m: 1, d: 1 }); no('rated', () => c.call(A, 'voidDeal', { id: d }));
+  // nobody can close a deal with a blocked account, but the talk can be ended
+  const l = c.call(s, 'mine')[0].id, x = c.call(b, 'open', { listing: l, price: 4, qty: 100 }).id; c.call(s, 'offer', { id: x, price: 4.5, qty: 100, days: 5 }); c.call(A, 'setUser', { id: s, status: 'blocked' });
+  no('gone', () => c.call(b, 'accept', { id: x, i: 1 })); no('gone', () => c.call(b, 'say', { id: x, text: 'a' })); assert.equal(c.call(b, 'decline', { id: x }).status, 'closed');
+  const e = deal.length === 0 && c.call(A, 'setUser', { id: s, status: 'ok' }) && deal(); no('owes', () => c.call(A, 'erase', { id: s })); c.call(A, 'voidDeal', { id: e }); c.call(A, 'erase', { id: s });
+});
+test('offers carry the delivery term, the goods are kept as they were, a transfer on its way holds the deal', async () => {
+  const { createRequire } = await import('node:module'), { Core } = createRequire(import.meta.url)('../public/core.js');
+  let n = 0, t = 1e12; const c = Core({ newId: () => 'i' + ++n, now: () => t }), no = (code, f) => assert.throws(f, { code });
+  const A = c.addUser({ company: 'Adm', city: '-', name: 'a', phone: '+10000000000' }, 'admin').id, s = c.addUser({ ...P, phone: '05551112233', role: 'supplier', company: 'Kaya Tekstil' }).id, b = c.addUser({ ...P, phone: '0551234567', role: 'buyer', company: 'Buyy' }).id; assert.deepEqual([c.user(s).phone, c.user(b).phone], ['+905551112233', '+966551234567']);
+  no('contact', () => c.addUser({ ...P, city: 'Denizli kaya-tekstil', phone: '+905551112233', role: 'supplier', company: 'Kaya Tekstil' })); c.call(A, 'setUser', { id: s, status: 'ok' });
+  const g = { tr: true, type: 'towel', model: 'M', fabric: 'cotton', sizes: '70x140', price: 5, min: 100, days: 5, photos: ['p'], inco: 'EXW', text: 'pamuk' }; no('contact', () => c.call(s, 'saveListing', { ...g, sizes: 'KayaTekstil 70' }));
+  const l = c.call(s, 'saveListing', g).id, x = c.call(b, 'open', { listing: l, price: 4, qty: 100 }).id; assert.equal(c.call(b, 'talk', { id: x }).offer.inco, 'EXW'); no('choice', () => c.call(s, 'offer', { id: x, price: 4.5, qty: 100, days: 5, inco: 'x' })); c.call(s, 'offer', { id: x, price: 4.5, qty: 100, days: 5, inco: 'DDP' }); assert.equal(c.call(s, 'offer', { id: x, price: 4.4, qty: 100, days: 5 }).offer.inco, 'DDP');
+  assert.equal(c.call(b, 'talk', { id: x }).edited, false); c.call(s, 'saveListing', { ...g, id: l, fabric: 'polyester', sizes: '50x90' }); const v = c.call(b, 'talk', { id: x }); assert.deepEqual([v.edited, v.snap.spec.fabric, v.snap.spec.sizes], [true, 'cotton', '70x140']); assert.equal(c.call(b, 'talks')[0].snap.spec, undefined);
+  // a number in pieces, and the talk stays open until the commission arrives
+  c.call(b, 'accept', { id: x, i: 2 }); c.call(b, 'say', { id: x, text: '0551' }); assert.deepEqual(c.call(b, 'say', { id: x, text: '234 567' }).ev.at(-1).text, '•••'); assert.equal(c.call(s, 'say', { id: x, text: '250' }).ev.at(-1).text, '250'); no('closed', () => c.call(s, 'offer', { id: x, price: 1, qty: 1, days: 1 }));
+  t += 6 * 864e5; no('role', () => c.call(b, 'feeSent', { id: x })); c.call(s, 'feeSent', { id: x }); t += 2 * 864e5; no('early', () => c.call(b, 'cancel', { id: x })); c.call(s, 'feeSent', { id: x }); t += 4 * 864e5; assert.equal(c.call(b, 'cancel', { id: x }).status, 'closed'); assert.equal(c.call(A, 'overview').voids.length, 1);
+  // a buyer who is gone leaves no commission behind, and the odd deal is pointed out
+  const y = c.call(b, 'open', { listing: l, price: .01, qty: 1 }).id; c.call(s, 'accept', { id: y, i: 0 }); assert.equal(c.call(A, 'overview').deals[0].low, true); c.call(A, 'erase', { id: b }); assert.deepEqual([c.call(s, 'talk', { id: y }).status, c.call(s, 'talk', { id: y }).fee], ['closed', undefined]);
+});
+test('pages are sent compressed, and a missing page says so', async () => {
+  const get = (p, e) => fetch(base + p, { headers: { 'accept-encoding': e } }), a = await get('/app.js', 'gzip'), b = await get('/app.js', 'identity'); assert.equal(a.headers.get('content-encoding'), 'gzip'); assert.equal(b.headers.get('content-encoding'), null); assert.equal(await a.text(), await b.text());
+  const m = await get('/nothing', 'gzip'); assert.equal(m.status, 404); assert.match(await m.text(), /الصفحة غير موجودة/);
+});
 test('terms and operator details', async () => {
   assert.equal((await anon('register', { ...P, agree: undefined, role: 'buyer', email: 'q@x.co', company: 'Q', phone: '+966551234569' })).error, 'agree'); assert.equal(await anon('site'), null); assert.equal((await buy('setSite', {})).error, 'role');
   await op('setSite', { name: 'N', reg: '1', city: 'R', email: 'i@x.co' }); assert.equal((await anon('site')).email, 'i@x.co');
   const { default: vm } = await import('node:vm'), LEGAL = vm.runInNewContext(fs.readFileSync(new URL('../public/legal.js', import.meta.url), 'utf8') + ';LEGAL'); for (const k in LEGAL) assert.deepEqual(LEGAL[k][0].map(x => x[1].length).join(), LEGAL[k][1].map(x => x[1].length).join());
 });
 test('people can change their own phone number', async () => {
-  const old = (await buy('me')).phone; assert.equal((await buy('setMe', { phone: '0551234567' })).error, 'phone'); assert.equal((await buy('me')).phone, old);
-  for (const x of ['+966 55 123 4599', '+٩٦٦٥٥١٢٣٤٥٩٩', '00966551234599', '\u200e+966551234599']) { assert.equal((await buy('setMe', { phone: x })).phone, '+966551234599'); assert.equal((await buy('setMe', { phone: old })).phone, old); }
+  const old = (await buy('me')).phone; assert.equal((await buy('setMe', { phone: '055123456' })).error, 'phone'); assert.equal((await buy('me')).phone, old);
+  for (const x of ['0551234599', '+966 55 123 4599', '+٩٦٦٥٥١٢٣٤٥٩٩', '00966551234599', '\u200e+966551234599']) { assert.equal((await buy('setMe', { phone: x })).phone, '+966551234599'); assert.equal((await buy('setMe', { phone: old })).phone, old); }
   assert.equal((await anon('setMe', { phone: old })).error, 'login');
 });
 test('goods can state fabric weight and sample price', async () => { const l = { ...(await sup('mine'))[0], gsm: '180', sample: '0' }; const r = await sup('saveListing', l); assert.deepEqual([r.gsm, r.sample], [180, 0]); assert.equal((await sup('saveListing', { ...l, gsm: 'x' })).error, 'number'); assert.equal((await sup('saveListing', { ...l, model: 'Sirin Tekstil 5' })).error, 'contact'); });
@@ -161,7 +198,7 @@ test('WhatsApp link number', async () => {
 });
 test('contact details are hidden, trade numbers are not', async () => {
   const { createRequire } = await import('node:module'), { mask } = createRequire(import.meta.url)('../public/core.js');
-  for (const x of ['0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);
+  for (const x of ['０５５１２３４５６７', '0\u200b5\u200b5\u200b1\u200b2\u200b3\u200b4\u200b5\u200b6\u200b7', '055\u200f1234567', 'TR33 0006 1005 1978 6457 8413 26', 'SA0380000000608010167519', 'magaza.online', 'instagram: kaya123', '0️⃣5️⃣5️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣', '0555 111 22 33', '+90 555 111 22 33', '٠٥٥١٢٣٤٥٦٧', '۰۵۵۱۲۳۴۵۶۷', '055-123-4567', '966551234567', '00966 55 123 4567', '551234567', '55 123 4567', '555 111 22 33', '0 5 5 1 2 3 4 5 6 7', '0.5.5.1.2.3.4.5.6.7', '0212 555 11 22', 'a.b@mail.com', '@magaza_tr', 'wa.me/905551112233', 'https://x.y/z', 'magaza.com.tr', '200 0555 111 22 33']) assert.ok(mask(x).hid && !/\d{3}/.test(mask(x).text.replace(/^200/, '')), x + ' -> ' + mask(x).text);
   assert.equal(mask('اتصل ٠٥٥١٢٣٤٥٦٧ الآن').text, 'اتصل ••• الآن');
   for (const x of ['3-4-5-6-7-8-9-10-11-12', '0/3-3/6-6/9-9/12', '0-3-6-9-12', '200 adet 8.50 dolar, 18 gün', '500 600 700', '50 100 200 300', '1,250,000', '2026-12-27', '27/12/2026', '8,50 9,00 9,50', '%100 pamuk', '1000 قطعة بسعر 7.25', '2-4-6-8-10-12-14-16', '104-110-116-122-128', 'النموذج 214.الجديد']) assert.equal(mask(x).text, x);
 });
