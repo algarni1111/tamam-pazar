@@ -73,7 +73,7 @@
   const iban = v => { v = String(v || '').replace(/\s/g, '').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('SA') && v.length !== 24) || (v.startsWith('TR') && v.length !== 26)) fail('iban'); let r = 0; for (const c of v.slice(4) + v.slice(0, 4)) for (const d of String(parseInt(c, 36))) r = (r * 10 + +d) % 97; return r === 1 ? v : fail('iban'); };
 
   function Core({ rows = {}, save = () => {}, now = Date.now, newId, photoOk = () => true, notify = () => {} }) {
-    const db = { user: new Map(), listing: new Map(), talk: new Map(), setting: new Map(), review: new Map(), wish: new Map() };
+    const db = { user: new Map(), listing: new Map(), talk: new Map(), setting: new Map(), review: new Map(), wish: new Map(), draft: new Map() };
     for (const k in db) for (const r of rows[k] || []) db[k].set(r.id, r);
     const put = (k, r) => { db[k].set(r.id, r); save(k, r); return r; };
     const get = (k, id) => db[k].get(typeof id === 'string' ? id : '') || fail('missing');
@@ -131,6 +131,25 @@
     // A deal that fell through. A commission already received is marked for return, one not yet paid is dropped
     const undo = (t, by) => { const back = !!t.fee?.paid && !t.fee.free; t.ev.push({ by, at: now(), k: 'void', ...(back && { back }) }); if (by === 'buyer') t.seen.buyer = t.ev.length; if (back) t.fee.back = now(); else delete t.fee; t.status = 'closed'; t.updated = now(); put('talk', t); for (const x of [t.sup, t.buyer]) if (by === 'admin' || x === t.sup) notify('void', x, t.id); };
 
+    // The facts of a listing. x: the supplier. loose: a draft, where the supplier fills in what is missing
+    const goods = (x, a, okPhoto, loose) => {
+      const type = pick(a.type, TYPES), asks = k => asksFor(k, type), must = loose ? opt : num;
+      const ages = asks('ages') && Array.isArray(a.ages) ? AGES.filter(y => a.ages.includes(y)) : []; if (asks('ages') && !ages.length && !loose) fail('ages');
+      const seasons = asks('season') && Array.isArray(a.seasons) ? SEASONS.filter(y => a.seasons.includes(y)) : []; // none given: suits the whole year
+      const photos = Array.isArray(a.photos) ? a.photos.slice(0, 6) : []; if (!photos.length) fail('photo');
+      if (!photos.every(p => typeof p === 'string' && okPhoto(p))) fail('photo');
+      // Food can also be sold in small amounts, below the usual minimum and at its own price
+      const min = must(a.min, 1, 1000000, true), few = asks('few') ? opt(a.few, 1, 1000000, true) : null, fewPrice = asks('few') ? opt(a.fewPrice, .01, 100000) : null; if ((few === null) !== (fewPrice === null) || (few !== null && min !== null && few >= min)) fail('few');
+      return { type, model: plain(a.model, 80, true, [x.company]), hid: false, ...free(a.text, 1500, false, [x.company]), gsm: asks('fabric') ? opt(a.gsm, 30, 2000, true) : null, sample: opt(a.sample, 0, 10000), fabric: asks('fabric') ? pick(a.fabric, FABRICS) : null, ages, seasons,
+        unit: pick(a.unit || 'pc', UNITS), inco: a.inco ? pick(a.inco, INCO) : null, hs: hsCode(a.hs),
+        shelf: asks('shelf') ? opt(a.shelf, 1, 120, true) : null, power: asks('power') && a.power ? pick(a.power, POWER) : null, warranty: asks('warranty') ? opt(a.warranty, 0, 240, true) : null, sizes: /\d{7}/.test(west(str(a.sizes, 80, !loose))) ? fail('contact') : plain(a.sizes, 80, !loose, [x.company]),
+        price: must(a.price, .01, 100000), min, few, fewPrice, days: must(a.days, 1, 365, true), photos };
+    };
+    // Goods the operator prepared for a supplier. Buyers never see them; the supplier completes and publishes them
+    const openDrafts = id => [...db.draft.values()].filter(d => d.state === 'open' && d.sup === id).sort((a, b) => b.created - a.created);
+    const draftOf = (u, id) => { active(u); const d = get('draft', id); if (d.state !== 'open' || (u.role !== 'admin' && d.sup !== u.id)) fail('missing'); return d; };
+    const closeDraft = (d, state, more) => put('draft', { id: d.id, sup: d.sup, created: d.created, state, at: now(), ...more });
+
     const api = {
       /* everyone */
       site: () => db.setting.get('site') || null,
@@ -159,19 +178,17 @@
         need(u, 'supplier');
         const old = a.id ? get('listing', a.id) : null; if (old && old.sup !== u.id) fail('missing');
         if (!old && [...db.listing.values()].filter(l => l.sup === u.id).length >= 500) fail('long');
-        const type = pick(a.type, TYPES), asks = k => asksFor(k, type); if (a.tr !== true) fail('made'); // only goods made in Türkiye
-        const ages = asks('ages') && Array.isArray(a.ages) ? AGES.filter(x => a.ages.includes(x)) : []; if (asks('ages') && !ages.length) fail('ages');
-        const seasons = asks('season') && Array.isArray(a.seasons) ? SEASONS.filter(x => a.seasons.includes(x)) : []; // none given: suits the whole year
-        const photos = Array.isArray(a.photos) ? a.photos.slice(0, 6) : []; if (!photos.length) fail('photo');
-        if (!photos.every(p => typeof p === 'string' && ((old && old.photos.includes(p)) || photoOk(u, p)))) fail('photo');
-        // Food can also be sold in small amounts, below the usual minimum and at its own price
-        const min = num(a.min, 1, 1000000, true), few = asks('few') ? opt(a.few, 1, 1000000, true) : null, fewPrice = asks('few') ? opt(a.fewPrice, .01, 100000) : null; if ((few === null) !== (fewPrice === null) || few >= min) fail('few');
-        const l = { id: old?.id || newId(), sup: u.id, type, model: plain(a.model, 80, true, [u.company]), hid: false, ...free(a.text, 1500, false, [u.company]), gsm: asks('fabric') ? opt(a.gsm, 30, 2000, true) : null, sample: opt(a.sample, 0, 10000), fabric: asks('fabric') ? pick(a.fabric, FABRICS) : null, ages, seasons, tr: true,
-          unit: pick(a.unit || 'pc', UNITS), inco: a.inco ? pick(a.inco, INCO) : null, certs: Array.isArray(a.certs) ? CERTS.filter(x => a.certs.includes(x)) : [], hs: hsCode(a.hs),
-          shelf: asks('shelf') ? opt(a.shelf, 1, 120, true) : null, power: asks('power') && a.power ? pick(a.power, POWER) : null, warranty: asks('warranty') ? opt(a.warranty, 0, 240, true) : null, sizes: /\d{7}/.test(west(str(a.sizes, 80, true))) ? fail('contact') : plain(a.sizes, 80, true, [u.company]),
-          price: num(a.price, .01, 100000), min, few, fewPrice, days: num(a.days, 1, 365, true), photos, active: old ? old.active : true, hidden: old ? old.hidden : false, created: old?.created || now() };
-        return put('listing', l);
+        const d = !old && a.draft ? draftOf(u, a.draft) : null;
+        if (a.tr !== true) fail('made'); // only goods made in Türkiye
+        const l = put('listing', { id: old?.id || newId(), sup: u.id, ...goods(u, a, p => old?.photos.includes(p) || d?.photos.includes(p) || photoOk(u, p)), tr: true, certs: Array.isArray(a.certs) ? CERTS.filter(x => a.certs.includes(x)) : [],
+          active: old ? old.active : true, hidden: old ? old.hidden : false, created: old?.created || now() });
+        if (d) closeDraft(d, 'used', { listing: l.id });
+        return l;
       },
+      // Their own prepared goods. Publishing one is the supplier's word for its photos and facts
+      drafts: u => { need(u, 'supplier'); return openDrafts(u.id); },
+      draft: (u, { id }) => { const d = draftOf(u, id); return u.role === 'admin' ? { ...d, supplier: who(u, db.user.get(d.sup)) } : d; },
+      dropDraft(u, { id }) { const d = draftOf(u, id), used = new Set([...db.listing.values(), ...db.draft.values()].flatMap(x => x.id === d.id ? [] : x.photos || [])); closeDraft(d, 'gone'); return { photos: d.photos.filter(p => !used.has(p)) }; },
       setListing(u, { id, active: on }) { need(u, 'supplier'); const l = get('listing', id); if (l.sup !== u.id) fail('missing'); l.active = !!on; return put('listing', l); },
 
       /* buyers' requests. Anyone can read them; the buyer shows as a number and a city */
@@ -229,7 +246,14 @@
         return { users: [...db.user.values()].filter(x => x.role !== 'admin' && !x.erased).sort((a, b) => b.created - a.created).map(x => ({ ...x, listings: [...db.listing.values()].filter(l => l.sup === x.id).length, talks: talks.filter(t => t.buyer === x.id || t.sup === x.id).length })),
           listings: [...db.listing.values()].sort((a, b) => b.created - a.created).map(l => seeListing(u, l)), wishes: [...db.wish.values()].sort((a, b) => b.at - a.at).slice(0, 100).map(w => seeWish(u, w)), reviews: [...db.review.values()].sort((a, b) => b.at - a.at).slice(0, 100).map(r => ({ ...r, supplier: who(u, db.user.get(r.sup)), buyer: who(u, db.user.get(r.buyer)) })), open: talks.filter(t => t.status === 'open').length,
           deals: talks.filter(t => t.status === 'deal').sort((a, b) => b.updated - a.updated).map(t => { const o = t.ev[last(t)]; return { id: t.id, snap: t.snap, at: t.updated, price: o.price, qty: o.qty, days: o.days, fee: t.fee || null, low: o.qty < (t.snap.few || t.snap.min) || o.price < t.snap.price / 2, late: !!t.fee && !t.fee.paid && now() > due(t), supplier: who(u, db.user.get(t.sup)), buyer: who(u, db.user.get(t.buyer)) }; }), voids: talks.filter(t => t.ev.at(-1)?.k === 'void').sort((a, b) => b.updated - a.updated).slice(0, 100).map(t => ({ id: t.id, snap: t.snap, at: t.updated, by: t.ev.at(-1).by, back: t.fee?.back ? t.fee.amount : null, supplier: who(u, db.user.get(t.sup)), buyer: who(u, db.user.get(t.buyer)) })),
-          bank: db.setting.get('bank') || null, site: db.setting.get('site') || null };
+          drafts: [...db.draft.values()].filter(d => d.state === 'open').sort((a, b) => b.created - a.created).map(d => ({ ...d, supplier: who(u, db.user.get(d.sup)) })), bank: db.setting.get('bank') || null, site: db.setting.get('site') || null };
+      },
+      // The operator prepares goods for a supplier. The origin and the certificates are left out: only the supplier can state them
+      saveDraft(u, a) {
+        need(u, 'admin'); const old = a.id ? draftOf(u, a.id) : null, x = get('user', old ? old.sup : a.sup); if (x.role !== 'supplier' || x.erased || x.status === 'blocked') fail('missing');
+        if (!old && openDrafts(x.id).length >= 100) fail('long');
+        const d = put('draft', { id: old?.id || newId(), sup: x.id, state: 'open', ...goods(x, a, p => old?.photos.includes(p) || photoOk(u, p), true), created: old?.created || now() });
+        if (!old) notify('draft', x.id); return d;
       },
       setUser(u, { id, status }) { need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing'); const first = x.status === 'pending' && status === 'ok'; x.status = pick(status, ['ok', 'blocked']); put('user', x); if (first) notify('approved', x.id); return x; },
       // The person asked for deletion: identity and words go, the figures of deals stay for the accounts. Cannot be undone
@@ -242,6 +266,7 @@
         for (const w of db.wish.values()) if (w.buyer === id) { Object.assign(w, { text: '', active: false, hidden: true }); put('wish', w); }
         const kept = new Set([...db.talk.values()].flatMap(t => [t.snap.photo, ...(t.status === 'deal' && t.snap.spec?.photos || [])])), photos = [];
         for (const l of db.listing.values()) if (l.sup === id) { photos.push(...l.photos.filter(p => !kept.has(p))); Object.assign(l, { active: false, hidden: true, text: '', photos: l.photos.slice(0, 1) }); put('listing', l); }
+        for (const d of openDrafts(id)) { photos.push(...d.photos); closeDraft(d, 'gone'); }
         Object.assign(x, { company: '', name: '', phone: '', reg: '', status: 'blocked', erased: true }); put('user', x); return { photos };
       },
       setSite(u, a) { need(u, 'admin'); return put('setting', { id: 'site', name: str(a.name, 120, true), reg: str(a.reg, 60, true), city: str(a.city, 120, true), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(a.email, 120)) ? a.email.trim() : fail('email'), phone: str(a.phone, 30) }); },
@@ -258,6 +283,7 @@
     return {
       call: (userId, name, args) => { if (!Object.hasOwn(api, name)) fail('missing'); return structuredClone(api[name](userId ? db.user.get(userId) || null : null, args && typeof args === 'object' ? args : {})); },
       user: id => db.user.get(id), talk: id => db.talk.get(id), waiting: () => [...db.user.values()].filter(x => x.status === 'pending').length,
+      prepared: id => openDrafts(id).length,
       // Requests a supplier has goods for and has not answered, posted after a given time
       wanted: (id, since) => { const s = sells(id); return [...db.wish.values()].filter(w => openWish(w) && w.at > since && s.has(CAT_OF[w.type]) && !answers(w).some(t => t.sup === id)).length; },
       // Suppliers wait for the operator's approval; buyers start at once

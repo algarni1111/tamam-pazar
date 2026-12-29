@@ -222,6 +222,25 @@ test('contact details are hidden, trade numbers are not', async () => {
   assert.equal(mask('اتصل ٠٥٥١٢٣٤٥٦٧ الآن').text, 'اتصل ••• الآن');
   for (const x of ['3-4-5-6-7-8-9-10-11-12', '0/3-3/6-6/9-9/12', '0-3-6-9-12', '200 adet 8.50 dolar, 18 gün', '500 600 700', '50 100 200 300', '1,250,000', '2026-12-27', '27/12/2026', '8,50 9,00 9,50', '%100 pamuk', '1000 قطعة بسعر 7.25', '2-4-6-8-10-12-14-16', '104-110-116-122-128', 'النموذج 214.الجديد']) assert.equal(mask(x).text, x);
 });
+test('the operator prepares goods, only the supplier can publish them', async () => {
+  const s = client(), other = client(), up = async (c, b = png) => (await c('photo', {}, { headers: { 'content-type': 'image/png' }, body: b })).id, img = async p => (await fetch(`${base}/photo/${p}`)).status;
+  const me = await s('register', { ...P, role: 'supplier', reg: '5554443332', email: 'dr@x.co', company: 'Tatlici Usta', phone: '+905551119901' }); await other('register', { ...P, role: 'supplier', reg: '5554443331', email: 'dr2@x.co', company: 'Baska', phone: '+905551119902' });
+  const a = await up(op), b = await up(op), d = { sup: me.id, type: 'sweets', model: 'Güllü Lokum', unit: 'box', photos: [a, b], text: 'Gül aromalı', tr: true, certs: ['halal'] };
+  assert.equal((await s('saveDraft', d)).error, 'role'); assert.equal((await anon('saveDraft', d)).error, 'login'); assert.equal((await op('saveDraft', { ...d, model: '' })).error, 'required'); assert.equal((await op('saveDraft', { ...d, photos: [] })).error, 'photo'); assert.equal((await op('saveDraft', { ...d, model: 'Tatlici Usta 1' })).error, 'contact'); assert.equal((await op('saveDraft', { ...d, price: -1 })).error, 'number');
+  assert.equal((await op('saveDraft', { ...d, sup: (await buy('me')).id })).error, 'missing');
+  const r = await op('saveDraft', d); assert.deepEqual([r.price, r.min, r.days, r.sizes, r.certs, r.tr], [null, null, null, '', undefined, undefined], 'the supplier states certificates and origin');
+  await got('dr@x.co', /ürün taslağı/, '#mine');
+  await op('setUser', { id: me.id, status: 'ok' }); const all = async () => JSON.stringify([await anon('market'), await buy('market'), await anon('cats')]); assert.ok(!(await all()).includes('Güllü'));
+  for (const c of [other, buy, anon]) { assert.ok((await c('draft', { id: r.id })).error); assert.ok((await c('dropDraft', { id: r.id })).error); } assert.equal((await other('drafts')).length, 0); assert.equal((await other('saveListing', { ...d, draft: r.id, price: 5, min: 10, days: 5, sizes: '12 × 500 g' })).error, 'missing');
+  assert.equal((await s('listing', { id: r.id })).error, 'missing'); assert.equal((await buy('open', { listing: r.id, price: 1, qty: 1, days: 1 })).error, 'missing');
+  assert.equal((await op('saveDraft', { ...r, sizes: '12 × 500 g' })).sizes, '12 × 500 g'); assert.equal((await s('drafts')).length, 1);
+  const go = { ...(await s('draft', { id: r.id })), id: undefined, draft: r.id }; assert.equal((await s('saveListing', { ...go, tr: true })).error, 'number'); assert.equal((await s('saveListing', { ...go, price: 5, min: 10, days: 5 })).error, 'made'); assert.equal((await s('drafts')).length, 1, 'a mistake keeps the draft');
+  const l = await s('saveListing', { ...go, price: 5, min: 10, days: 5, tr: true, certs: ['halal'] }); assert.deepEqual([l.photos, l.certs, l.active], [[a, b], ['halal'], true]); assert.ok((await all()).includes('Güllü')); assert.equal((await s('drafts')).length, 0); assert.equal((await op('overview')).drafts.length, 0);
+  assert.equal((await s('saveListing', { ...go, price: 5, min: 10, days: 5, tr: true })).error, 'missing', 'a draft is published once'); assert.equal((await s('saveListing', { ...l, price: 6 })).price, 6, 'later edits keep the photos');
+  // Refused: the photos nobody else uses are deleted with it
+  const c = await up(op), x = await op('saveDraft', { ...d, photos: [c, a] }); assert.equal(await img(c), 200); assert.equal(await s('dropDraft', { id: x.id }), true); assert.equal(await img(c), 404); assert.equal(await img(a), 200); assert.equal((await s('draft', { id: x.id })).error, 'missing');
+  const e = await up(op); await op('saveDraft', { ...d, photos: [e] }); await op('erase', { id: me.id }); assert.equal(await img(e), 404); assert.equal((await op('overview')).drafts.length, 0); assert.equal((await op('saveDraft', d)).error, 'missing');
+});
 test('search pages', async () => {
   const get = async p => { const r = await fetch(base + p); return { status: r.status, type: r.headers.get('content-type'), text: await r.text() }; }, { paths } = await import('../pages.mjs'), titles = new Set();
   const map = await get('/sitemap.xml'), home = await get('/'); assert.match(map.type, /xml/); assert.match((await get('/robots.txt')).text, /Sitemap: https:\/\/tamampazar\.com\/sitemap\.xml/);

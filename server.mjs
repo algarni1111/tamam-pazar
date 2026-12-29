@@ -41,7 +41,7 @@ async function ask(system, messages, schema, effort) {
 const trCache = { get: k => { const r = Q.getTr.get(sha(k)); return r && JSON.parse(r.json); }, set: (k, v) => Q.addTr.run(sha(k), JSON.stringify(v)) }, trBusy = new Map();
 
 let mail; const newId = () => randomBytes(9).toString('hex');
-const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review', 'wish'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
+const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review', 'wish', 'draft'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
 const emailOf = id => Q.emailOf.get(id)?.email;
 const { TYPE_T: TYPE, UNIT_T: UNIT, NEED_T: NEED, CAT_NEED, BRAND } = vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';({ TYPE_T, UNIT_T, NEED_T, CAT_NEED, BRAND })');
 mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE });
@@ -84,9 +84,10 @@ const LOST = '<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><me
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'", ...(secure && { 'strict-transport-security': 'max-age=31536000' }) };
 
+const dropPhotos = a => { for (const p of a) if (Q.photo.get(p)) { Q.delPhoto.run(p); fs.rmSync(path.join(data, 'photos', p), { force: true }); } };
 async function api(name, req, res, uid, token, ip) {
   if (name === 'photo') {
-    const u = core.user(uid); if (u?.role !== 'supplier' || u.status === 'blocked') fail('role', 403);
+    const u = core.user(uid); if (!/^(supplier|admin)$/.test(u?.role) || u.status === 'blocked') fail('role', 403);
     if (Q.nPhoto.get(uid).n >= 3000) fail('long'); limit('p' + uid, 200);
     const b = await body(req, 6 * 2 ** 20), type = kind(b), id = newId();
     await fs.promises.writeFile(path.join(data, 'photos', id), b); Q.addPhoto.run(id, uid, type, Date.now()); return { id };
@@ -115,8 +116,9 @@ async function api(name, req, res, uid, token, ip) {
   if (name === 'backupNow') { if (core.user(uid)?.role !== 'admin') fail('role', 403); limit('k' + uid, 5); return (backup.on && await backup.run()) || fail('backup', 502); }
   if (name === 'erase') {
     const { photos } = core.call(uid, 'erase', a); Q.delAll.run(a.id); Q.delLogin.run(a.id); mail.wipe(a.id); Q.clearTr.run(); // the translation cache may hold this person's words
-    for (const p of photos) if (Q.photo.get(p)) { Q.delPhoto.run(p); fs.rmSync(path.join(data, 'photos', p), { force: true }); } return true;
+    dropPhotos(photos); return true;
   }
+  if (name === 'dropDraft') { dropPhotos(core.call(uid, name, a).photos); return true; }
   if (name === 'features') return { tr: !!claude, bot: helper, channel: telegram.link };
   if (name === 'assist') { if (!helper) fail('nobot', 503); limit('b' + (uid || ip), uid ? 40 : 10, 'botbusy'); return Bot.assist(a, (n, x) => core.call(uid, n, x), ask); }
   if (name === 'translate') {

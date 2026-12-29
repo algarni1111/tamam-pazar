@@ -28,7 +28,7 @@ globalThis.DEMO = (() => {
   }
   let core, rows, as = '', pics = {};
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ rows, as, pics })); } catch {} };
-  const start = d => { rows = d.rows; as = d.as; pics = d.pics; core = Platform.Core({ rows, newId: () => 'x' + Math.random().toString(36).slice(2, 11), photoOk: (u, p) => Object.hasOwn(pics, p), save: (k, r) => { const i = rows[k].findIndex(x => x.id === r.id); i < 0 ? rows[k].push(r) : rows[k][i] = r; store(); } }); };
+  const start = d => { rows = d.rows; rows.draft ??= []; as = d.as; pics = d.pics; core = Platform.Core({ rows, newId: () => 'x' + Math.random().toString(36).slice(2, 11), photoOk: (u, p) => Object.hasOwn(pics, p), save: (k, r) => { const i = rows[k].findIndex(x => x.id === r.id); i < 0 ? rows[k].push(r) : rows[k][i] = r; store(); } }); };
   const fresh = () => ({ rows: seed(), as: '', pics: {} });
   let d; try { d = JSON.parse(localStorage.getItem(KEY)); } catch {} start(d?.rows?.user ? d : fresh());
   // Claude answers through the viewer's own account
@@ -50,6 +50,7 @@ globalThis.DEMO = (() => {
       if (n === 'login') throw { code: 'wrong' };
       if (n === 'register') { const x = core.addUser(a); as = x.id; store(); return core.call(as, 'me'); }
       if (n === 'erase') { core.call(as, n, a); for (const k in tr) delete tr[k]; return true; }
+      if (n === 'dropDraft') { core.call(as, n, a); return true; }
       if (n === 'resetPassword') return { password: 'demo-only' };
       if (n === 'assist' || n === 'translate') { const who = as; return Bot[n](a, (x, y) => core.call(who, x, y), ask, trCache); }
       const out = core.call(as, n, a); if (n === 'overview') out.users.forEach(u => u.email = u.id + '@example.com'); return out;

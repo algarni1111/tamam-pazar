@@ -18,6 +18,7 @@ const TEXT = {
   approved: [() => ['تمت الموافقة على حسابك', 'بضاعتك تظهر الآن في السوق.', 'افتح بضاعتي'], () => ['Hesabınız onaylandı', 'Ürünleriniz artık pazarda görünüyor.', 'Ürünlerimi aç']],
   suppliers: [d => ['موردون بانتظار موافقتك', `عدد الموردين المنتظرين: ${d.count}.`, 'راجع الحسابات'], d => ['Onay bekleyen tedarikçiler', `Bekleyen tedarikçi sayısı: ${d.count}.`, 'Hesapları incele']],
   wishes: [d => ['تجار يطلبون من قسمك', `طلبات جديدة تناسب بضاعتك: ${d.count}. افتح الطلب وقدّم سعرك.`, 'افتح الطلبات'], d => ['Bölümünüzde yeni alıcı talepleri var', `Ürünlerinize uygun yeni talep: ${d.count}. Talebi açıp fiyat verin.`, 'Talepleri aç']],
+  draft: [d => ['جهّزت لك الإدارة بضاعة', `بضاعة جاهزة في حسابك: ${d.count}. راجع الصور والوصف، واكتب سعرك، ثم انشرها. لا يراها التجار قبل أن تنشرها.`, 'راجع البضاعة'], d => ['Sizin için ürün taslağı hazırlandı', `Hesabınızdaki hazır taslak sayısı: ${d.count}. Fotoğrafları ve açıklamayı kontrol edip fiyatınızı yazın, sonra yayınlayın. Siz yayınlamadan alıcılar görmez.`, 'Taslakları aç']],
   adminDeal: [d => ['صفقة جديدة في منصتك', `اتفاق على ${d.item}: ${d.terms}. عمولتك ${d.fee}، ورقم الاتفاق ${d.ref}. أكّد وصولها من لوحتك بعد أن تراها في حسابك البنكي.`, 'افتح لوحة الإدارة'], d => ['Yeni anlaşma', `${d.item}: ${d.terms}. Komisyon ${d.fee}, anlaşma no ${d.ref}. Banka hesabınıza ulaşınca panelden onaylayın.`, 'Yönetim panelini aç']],
   sent: [d => ['مورّد حوّل العمولة', `ذكر المورّد أنه حوّل ${d.fee} للاتفاق رقم ${d.ref}. راجع حسابك البنكي ثم أكّد وصولها من لوحتك.`, 'افتح لوحة الإدارة'], d => ['Tedarikçi komisyonu gönderdiğini bildirdi', `Anlaşma no ${d.ref}, tutar ${d.fee}. Banka hesabınızı kontrol edip panelden onaylayın.`, 'Yönetim panelini aç']],
   test: [() => ['رسالة تجربة', 'التنبيه بالبريد يعمل. ستصلك العروض والرسائل على هذا العنوان.', 'افتح الموقع'], () => ['Deneme mesajı', 'E-posta bildirimleri çalışıyor. Teklifler ve mesajlar bu adrese gelecek.', 'Siteyi aç']],
@@ -52,6 +53,7 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
     if (m.kind === 'approved') return [u, 'approved', {}, 'mine'];
     if (m.kind === 'suppliers') { const count = core.waiting(); return count ? [u, 'suppliers', { count }, 'admin'] : null; }
     if (m.kind === 'wishes') { const count = core.wanted(u.id, m.sent || 0); return count ? [u, 'wishes', { count }, 'wants'] : null; }
+    if (m.kind === 'draft') { const count = core.prepared(u.id); return count ? [u, 'draft', { count }, 'mine'] : null; }
     const t = core.talk(m.ref); if (!t) return null;
     const L = u.lang === 'tr' || (!u.lang && u.role === 'supplier') ? 1 : 0, o = t.ev.findLast(e => e.k === 'offer'), iso = x => L ? x : `\u2066${x}\u2069`, d = { item: `${TYPE[t.snap.type]?.[L] || ''} ${L ? t.snap.model : `\u2068${t.snap.model}\u2069`}`.trim(), terms: iso(`${usd(o.price, L)} × ${o.qty}`), fee: t.fee ? iso(usd(t.fee.amount, L)) : '', saved: t.fee?.free ? iso(usd(t.fee.waived, L)) : '', ref: iso(t.id.slice(0, 8)) };
     if (m.kind === 'turn') { const news = t.ev.slice(seen(t, u.id)).filter(e => e.by !== (t.buyer === u.id ? 'buyer' : 'sup')); if (t.status !== 'open' || !news.length) return null; return [u, news.some(e => e.k === 'offer') ? 'offer' : 'message', d, 't-' + t.id]; }
@@ -72,11 +74,12 @@ export function Mail({ sql, core, emailOf, env, prod, TYPE }) {
   return {
     on, wipe: id => q.wipe.run(id),
     note(kind, user, ref) {
-      if (!on) return; const now = Date.now(), key = `${kind}:${ref || ''}:${user}`, m = q.get.get(key), soon = now + (/^(turn|suppliers|wishes)$/.test(kind) ? HOLD : kind === 'late' ? 5 * DAY : 0);
+      if (!on) return; const now = Date.now(), key = `${kind}:${ref || ''}:${user}`, m = q.get.get(key), soon = now + (/^(turn|suppliers|wishes)$/.test(kind) ? HOLD : kind === 'draft' ? 5 * HOLD : kind === 'late' ? 5 * DAY : 0);
       if (!m) { q.add.run(key, user, kind, ref || null, soon); return; }
       const opened = kind === 'turn' && m.sent && seen(core.talk(ref), user) >= m.mark;
       if (m.due && !(opened && m.due > soon && !m.tries)) return;            // already waiting to go
       if (kind === 'turn') q.again.run(opened ? soon : Math.max(soon, m.sent + DAY), key); // unread since the last mail: once a day at most
+      if (kind === 'draft') q.again.run(Math.max(soon, m.sent + DAY), key);    // several goods prepared together: one mail
       if (kind === 'wishes') q.again.run(Math.max(soon, m.sent + DAY), key); // new requests: one mail a day at most
       if (kind === 'suppliers') q.again.run(Math.max(soon, m.sent + 60 * MIN), key);
     },
