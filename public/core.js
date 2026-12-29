@@ -6,7 +6,7 @@
   const CATS = {
     fashion: ['women', 'men', 'bridal', 'evening', 'dress', 'set', 'tee', 'pants', 'pj', 'jacket', 'knit', 'shoes', 'bag', 'acc', 'other'],
     kids: [...KID_WEAR, 'kidShoes', 'toy', 'stroller', 'feeding', 'school', 'kidsX'],
-    textile: ['cloth', 'bedding', 'towel', 'curtain', 'yarn', 'textileX'],
+    textile: ['cloth', 'bedding', 'towel', 'ihram', 'curtain', 'yarn', 'textileX'],
     rug: ['carpet', 'kilim', 'prayer', 'rugX'],
     food: ['oil', 'sweets', 'nuts', 'grain', 'canned', 'spice', 'drink', 'dairy', 'foodX'],
     beauty: ['skin', 'hair', 'perfume', 'soap', 'makeup', 'beautyX'],

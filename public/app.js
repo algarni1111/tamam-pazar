@@ -31,7 +31,9 @@ const catOf = x => CAT_OF[x.type];
 const days = v => plural(v, ['يوم واحد', 'يومان', 'أيام', 'يومًا']) || `${n(v)} ${T('days')}`;
 const when = t => new Intl.DateTimeFormat(loc[L] + (L ? '' : '-ca-gregory'), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(t);
 const plainAr = v => v.toLocaleLowerCase('tr').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064b-\u0652]/g, '').split(/\s+/).map(w => w.replace(/^(وال|ال)(?=..)/, '')).filter(Boolean);
-const kindsOf = q => { const w = plainAr(q); return !w.length ? [] : Object.keys(TYPE_T).filter(t => { const s = plainAr([TYPE_T[t][0], TYPE_T[t][1], CAT_T[CAT_OF[t]][0], CAT_T[CAT_OF[t]][1]].join(' ')); return w.every(x => s.some(y => y.startsWith(x))); }); };
+// Other words people search with for a kind, besides its name
+const ALSO = { ihram: 'ملابس لباس رداء إزار حج عمرة hac umre' };
+const kindsOf = q => { const w = plainAr(q); return !w.length ? [] : Object.keys(TYPE_T).filter(t => { const s = plainAr([TYPE_T[t][0], TYPE_T[t][1], CAT_T[CAT_OF[t]][0], CAT_T[CAT_OF[t]][1], ALSO[t] || ''].join(' ')); return w.every(x => s.some(y => y.startsWith(x))); }); };
 const search = () => api('market', { ...filter, kinds: kindsOf(filter.q) });
 const title = x => `${esc(pick(TYPE_T[x.type]))} <bdi>${esc(x.model)}</bdi>`;
 const nameOf = s => s.company || `${T(s.role === 'supplier' ? 'supNo' : 'buyNo')} ${s.no}`;
@@ -240,17 +242,19 @@ function drawHead() {
 }
 const kinds = c => Object.fromEntries(CATS[c].map(t => [t, TYPE_T[t]]));
 // The add form asks each section only what fits it. fresh: the person just chose this section
-const UNIT_OF = { textile: 'm', food: 'box', beauty: 'box', build: 'm2' };
-function fit(fresh) {
+const UNIT_OF = { textile: 'm', food: 'box', beauty: 'box', build: 'm2', ihram: 'set' };
+// A new kind brings its usual unit, unless the person already chose another one
+const suggestUnit = (e, c, type, fresh) => { const usual = UNIT_OF[c] || 'pc', unit = UNIT_OF[type] || usual; if (fresh || e.value === (e.dataset.auto || usual)) e.value = unit; e.dataset.auto = unit; };
+function fit(fresh, typed) {
   const c = $('g-cat')?.value; if (!c) return; const was = $('g-type').value;
-  $('g-type').innerHTML = options(kinds(c), was); if (fresh) $('g-unit').value = UNIT_OF[c] || 'pc';
-  const type = $('g-type').value, wear = asksFor('season', type);
+  $('g-type').innerHTML = options(kinds(c), was);
+  const type = $('g-type').value, wear = asksFor('season', type); if (fresh || typed) suggestUnit($('g-unit'), c, type, fresh);
   document.querySelectorAll('[data-ask]').forEach(e => e.hidden = !asksFor(e.dataset.ask, type));
   $('g-sizes-t').textContent = T(wear ? 'sizes' : 'spec'); $('g-sizes').placeholder = T(wear ? 'sizesEx' : 'specEx');
 }
 // The offer is in the unit of the goods chosen. The quantity asked for carries over only when the units match
 function fitAnswer() { const l = stock.find(x => x.id === $('w-listing')?.value), t = $('w-terms'); if (!l) return; t.innerHTML = terms({ price: l.price, qty: t.dataset.unit === (l.unit || 'pc') ? t.dataset.qty : l.min, days: l.days }, l.unit || 'pc', l.inco); sum(); }
-const fitWant = () => { $('w-type').innerHTML = options(kinds($('w-cat').value)); $('w-unit').value = UNIT_OF[$('w-cat').value] || 'pc'; };
+const fitWant = () => { $('w-type').innerHTML = options(kinds($('w-cat').value)); suggestUnit($('w-unit'), $('w-cat').value, $('w-type').value, true); };
 const drawUp = () => { const u = $('up'); if (u) u.innerHTML = photos.map((p, i) => `<div><img src="${src(p)}" alt="">${i ? '' : `<span class="cover">${T('cover')}</span>`}<button type="button" data-do="unphoto" data-i="${i}" aria-label="${T('remove')} ${i + 1}">×</button></div>`).join('') + (photos.length < 6 ? `<label>${T('addPhoto')}<input type="file" id="g-file" accept="image/*" multiple></label>` : ''); };
 const inputs = () => [...$('view').querySelectorAll('input[id],textarea[id],select[id]')].filter(e => e.type !== 'file' && e.type !== 'password');
 const read = () => inputs().map(e => [e.id, /checkbox|radio/.test(e.type) ? e.checked : e.value]);
@@ -379,8 +383,8 @@ document.addEventListener('input', e => { if (e.target.id === 'q') { filter.q = 
 document.addEventListener('change', async e => {
   const x = e.target; if (['age', 'season', 'sort'].includes(x.id)) { filter[x.id] = x.value; refilter(); } if (x.id === 'few') { filter.few = x.checked; refilter(); }
   if (x.id === 'cat') { const q = filter.q; filter = { ...NONE(), q, cat: x.value, sort: filter.sort }; go('c-' + x.value); }
-  if (x.id === 'wcat') { wantCat = x.value; await show(true); } if (x.id === 'w-cat') fitWant(); if (x.id === 'w-listing') fitAnswer();
-  if (x.id === 'g-cat') fit(true); if (x.id === 'g-type') fit();
+  if (x.id === 'wcat') { wantCat = x.value; await show(true); } if (x.id === 'w-cat') fitWant(); if (x.id === 'w-type') suggestUnit($('w-unit'), $('w-cat').value, x.value); if (x.id === 'w-listing') fitAnswer();
+  if (x.id === 'g-cat') fit(true); if (x.id === 'g-type') fit(false, true);
   if (x.id === 'lang') { L = +x.value; keep('lang', LANGS[L]); if (me) api('setMe', { lang: LANGS[L] }).catch(() => {}); const p = [...photos]; await show(true); photos = p; drawUp(); $('lang').focus(); }
   if (x.id === 'n-mail') { try { await api('setMe', { mail: x.checked }); me.mail = x.checked; toast(T('done1')); } catch (q) { x.checked = !x.checked; toast(says(q)); } }
   if (x.id === 'g-file') { const err = document.querySelector('.err'); err.textContent = T('loading'); try { for (const f of [...x.files].slice(0, 6 - photos.length)) photos.push((await api('photo', await shrink(f))).id); err.textContent = ''; } catch (q) { err.textContent = says(q); } drawUp(); }
