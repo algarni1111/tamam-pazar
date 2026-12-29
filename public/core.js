@@ -37,7 +37,7 @@
   const opt = (v, ...r) => v === undefined || v === null || String(v).trim() === '' ? null : num(v, ...r);
   const pick = (v, list) => list.includes(v) ? v : fail('choice');
 
-  const RATE = .025, PAY_DAYS = 7;   // the platform's commission, paid by the supplier, and the days they have to pay it
+  const RATE = .025, PAY_DAYS = 7, FREE_FIRST = true;   // the platform's commission, paid by the supplier, and the days they have to pay it
 
   /* Phone numbers, emails, links and handles inside free text become ••• */
   const west = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/[⓪①-⑨]/g, d => '⓪①②③④⑤⑥⑦⑧⑨'.indexOf(d));
@@ -83,6 +83,10 @@
     for (const x of [...db.user.values()].sort((a, b) => a.created - b.created)) if (!x.no && x.role !== 'admin') { x.no = nextNo(); put('user', x); }
     // The day the commission should have arrived. After it the buyer may walk away
     const due = t => Math.max((t.ev.findLast(e => e.k === 'accept')?.at ?? t.updated) + PAY_DAYS * 864e5, t.fee?.sent ? t.fee.sent + 5 * 864e5 : 0); // a transfer on its way gets five days
+    // The first deal of each supplier is free of commission: once per tax number, whatever account it is on.
+    // The operator still approves it before contact details open. A cancelled free deal gives the turn back
+    const regKey = x => { const s = west(x.reg || '').toUpperCase().replace(/[^\p{L}\d]/gu, ''), d = s.replace(/\D/g, ''); return d.length >= 8 ? d : s; };
+    const freeFor = x => { const key = regKey(x); return FREE_FIRST && !!key && ![...db.talk.values()].some(t => t.status === 'deal' && t.fee?.free && (t.sup === x.id || regKey(db.user.get(t.sup)) === key)); };
     const paid = t => t.status === 'deal' && (!t.fee || t.fee.paid);
     const knows = (u, x) => !!u && (u.role === 'admin' || u.id === x.id || [...db.talk.values()].some(t => paid(t) && ((t.buyer === u.id && t.sup === x.id) || (t.sup === u.id && t.buyer === x.id))));
     const who = (u, x) => ({ no: x.no, role: x.role, city: x.city, ...(knows(u, x) && { company: x.company }) });
@@ -106,7 +110,7 @@
       // Contact details open to both sides only once they agree
       // and the operator has received the commission
       if (t.status === 'deal' && t.fee?.paid && !other.erased) out.contact = { company: other.company, name: other.name, phone: other.phone };
-      if (t.fee && t.status === 'deal') out.fee = { ...(me === 'sup' ? { ...t.fee, bank: db.setting.get('bank') || null } : { paid: t.fee.paid, ...(t.fee.sent && { sent: t.fee.sent }) }), ...(!t.fee.paid && { due: due(t), late: now() > due(t) }) };
+      if (t.fee && t.status === 'deal') out.fee = { ...(me === 'sup' ? { ...t.fee, bank: db.setting.get('bank') || null } : { paid: t.fee.paid, ...(t.fee.free && { free: true }), ...(t.fee.sent && { sent: t.fee.sent }) }), ...(!t.fee.paid && { due: due(t), late: now() > due(t) }) };
       return out;
     };
     const active = u => { if (!u) fail('login'); if (u.status === 'blocked') fail('blocked'); return u; };
@@ -125,7 +129,7 @@
     const across = (t, me) => me === 'buyer' ? t.sup : t.buyer, admins = () => [...db.user.values()].filter(x => x.role === 'admin');
 
     // A deal that fell through. A commission already received is marked for return, one not yet paid is dropped
-    const undo = (t, by) => { const back = !!t.fee?.paid; t.ev.push({ by, at: now(), k: 'void', ...(back && { back }) }); if (by === 'buyer') t.seen.buyer = t.ev.length; if (back) t.fee.back = now(); else delete t.fee; t.status = 'closed'; t.updated = now(); put('talk', t); for (const x of [t.sup, t.buyer]) if (by === 'admin' || x === t.sup) notify('void', x, t.id); };
+    const undo = (t, by) => { const back = !!t.fee?.paid && !t.fee.free; t.ev.push({ by, at: now(), k: 'void', ...(back && { back }) }); if (by === 'buyer') t.seen.buyer = t.ev.length; if (back) t.fee.back = now(); else delete t.fee; t.status = 'closed'; t.updated = now(); put('talk', t); for (const x of [t.sup, t.buyer]) if (by === 'admin' || x === t.sup) notify('void', x, t.id); };
 
     const api = {
       /* everyone */
@@ -147,7 +151,7 @@
         const reviews = [...db.review.values()].filter(r => r.listing === id && !r.hidden).sort((a, b) => b.at - a.at).slice(0, 20).map(r => ({ q: r.q, m: r.m, d: r.d, text: r.text, hid: r.hid, at: r.at, qty: r.qty, came: r.came, city: db.user.get(r.buyer).city }));
         return { ...seeListing(u, l), talk: t?.id || null, reviews, record: record(db.user.get(l.sup)) };
       },
-      me: u => u ? { ...u, unread: u.role === 'admin' ? 0 : [...db.talk.values()].filter(t => (t.buyer === u.id || t.sup === u.id) && unread(u, t)).length } : null,
+      me: u => u ? { ...u, ...(u.role === 'supplier' && { free: freeFor(u) }), unread: u.role === 'admin' ? 0 : [...db.talk.values()].filter(t => (t.buyer === u.id || t.sup === u.id) && unread(u, t)).length } : null,
 
       /* supplier */
       mine: u => { need(u, 'supplier'); return [...db.listing.values()].filter(l => l.sup === u.id).map(l => ({ ...l, talks: [...db.talk.values()].filter(t => t.listing === l.id && t.status === 'open').length })).sort((a, b) => b.created - a.created); },
@@ -204,11 +208,11 @@
       offer(u, a) { const [t, me] = openTalk(u, a.id); push(t, me, terms(a, names(t), t.ev[last(t)].inco ?? t.snap.inco)); notify('turn', across(t, me), t.id); return seeTalk(u, t, true); },
       say(u, a) { const [t, me] = openTalk(u, a.id, true); push(t, me, a.phrase ? { k: 'phrase', p: pick(a.phrase, PHRASES) } : inParts(t, me, { k: 'say', ...free(a.text, 1000, true, names(t)) })); notify('turn', across(t, me), t.id); return seeTalk(u, t, true); },
       // i is the offer the person was looking at: if a newer one arrived, nothing is accepted
-      accept(u, { id, i }) { const [t, me] = openTalk(u, id), n = last(t); if (i !== n) fail('changed'); if (t.ev[n].by === me) fail('own'); push(t, me, { k: 'accept', i: n }); t.status = 'deal'; t.fee = { rate: RATE, amount: Math.max(.01, Math.round(t.ev[n].price * t.ev[n].qty * RATE * 100) / 100), paid: false }; put('talk', t); notify('pay', t.sup, t.id); notify('late', t.sup, t.id); if (me === 'sup') notify('deal', t.buyer, t.id); admins().forEach(x => notify('adminDeal', x.id, t.id)); return seeTalk(u, t, true); },
+      accept(u, { id, i }) { const [t, me] = openTalk(u, id), n = last(t); if (i !== n) fail('changed'); if (t.ev[n].by === me) fail('own'); push(t, me, { k: 'accept', i: n }); const fee = Math.max(.01, Math.round(t.ev[n].price * t.ev[n].qty * RATE * 100) / 100), free = freeFor(db.user.get(t.sup)); t.status = 'deal'; t.fee = free ? { rate: RATE, amount: 0, waived: fee, free, paid: false } : { rate: RATE, amount: fee, paid: false }; put('talk', t); notify('pay', t.sup, t.id); if (!free) notify('late', t.sup, t.id); if (me === 'sup') notify('deal', t.buyer, t.id); admins().forEach(x => notify('adminDeal', x.id, t.id)); return seeTalk(u, t, true); },
       decline(u, { id }) { active(u); const t = get('talk', id), me = side(u, t); if (t.status !== 'open') fail('closed'); push(t, me, { k: 'decline' }); t.status = 'closed'; put('talk', t); notify('closed', across(t, me), t.id); return seeTalk(u, t, true); },
 
       // The supplier says the transfer was made. It opens nothing: the operator still confirms
-      feeSent(u, { id }) { need(u, 'supplier'); const t = get('talk', id); if (t.sup !== u.id) fail('missing'); if (t.status !== 'deal' || !t.fee || t.fee.paid) fail('closed'); if (!t.fee.sent) { t.fee.sent = now(); put('talk', t); admins().forEach(x => notify('sent', x.id, t.id)); } return seeTalk(u, t, true); },
+      feeSent(u, { id }) { need(u, 'supplier'); const t = get('talk', id); if (t.sup !== u.id) fail('missing'); if (t.status !== 'deal' || !t.fee || t.fee.paid || t.fee.free) fail('closed'); if (!t.fee.sent) { t.fee.sent = now(); put('talk', t); admins().forEach(x => notify('sent', x.id, t.id)); } return seeTalk(u, t, true); },
       // The supplier did not pay the commission in time: the buyer is no longer held to the deal
       cancel(u, { id }) { need(u, 'buyer'); const t = get('talk', id); if (t.buyer !== u.id) fail('missing'); if (t.status !== 'deal' || !t.fee || t.fee.paid) fail('closed'); if (now() <= due(t)) fail('early'); undo(t, 'buyer'); return seeTalk(u, t, true); },
 
@@ -231,8 +235,8 @@
       // The person asked for deletion: identity and words go, the figures of deals stay for the accounts. Cannot be undone
       erase(u, { id }) {
         need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing');
-        const mineT = [...db.talk.values()].filter(t => t.buyer === id || t.sup === id); if (mineT.some(t => t.sup === id && t.status === 'deal' && t.fee && !t.fee.paid)) fail('owes');
-        for (const t of mineT) if (t.buyer === id && t.status === 'deal' && t.fee && !t.fee.paid) undo(t, 'admin'); // the supplier would owe for a buyer who is gone
+        const mineT = [...db.talk.values()].filter(t => t.buyer === id || t.sup === id); if (mineT.some(t => t.sup === id && t.status === 'deal' && t.fee && !t.fee.paid && !t.fee.free)) fail('owes');
+        for (const t of mineT) if (t.status === 'deal' && t.fee && !t.fee.paid) undo(t, 'admin'); // nobody owes for someone who is gone
         for (const t of mineT) { const me = t.buyer === id ? 'buyer' : 'sup'; t.ev.forEach(e => { if (e.by === me && 'text' in e) e.text = ''; }); if (me === 'sup' && t.snap.spec) t.snap.spec.text = ''; if (t.status === 'open') { push(t, me, { k: 'decline' }); t.status = 'closed'; notify('closed', across(t, me), t.id); } put('talk', t); }
         for (const r of db.review.values()) if (r.buyer === id) { r.text = ''; put('review', r); }
         for (const w of db.wish.values()) if (w.buyer === id) { Object.assign(w, { text: '', active: false, hidden: true }); put('wish', w); }
@@ -242,7 +246,7 @@
       },
       setSite(u, a) { need(u, 'admin'); return put('setting', { id: 'site', name: str(a.name, 120, true), reg: str(a.reg, 60, true), city: str(a.city, 120, true), email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(a.email, 120)) ? a.email.trim() : fail('email'), phone: str(a.phone, 30) }); },
       // The operator saw the transfer arrive: both sides get each other's contact details
-      feePaid(u, { id }) { need(u, 'admin'); const t = get('talk', id); if (t.status !== 'deal' || !t.fee) fail('missing'); if (!t.fee.paid) { t.fee.paid = true; t.fee.at = now(); t.ev.push({ by: 'admin', at: now(), k: 'fee' }); t.updated = now(); put('talk', t); notify('contact', t.sup, t.id); notify('contact', t.buyer, t.id); } return true; },
+      feePaid(u, { id }) { need(u, 'admin'); const t = get('talk', id); if (t.status !== 'deal' || !t.fee) fail('missing'); if (!t.fee.paid) { t.fee.paid = true; t.fee.at = now(); t.ev.push({ by: 'admin', at: now(), k: 'fee', ...(t.fee.free && { free: true }) }); t.updated = now(); put('talk', t); notify('contact', t.sup, t.id); notify('contact', t.buyer, t.id); } return true; },
       // Not for a deal the buyer already rated: that one went through
       voidDeal(u, { id }) { need(u, 'admin'); const t = get('talk', id); if (t.status !== 'deal') fail('missing'); if (db.review.has(t.id)) fail('rated'); undo(t, 'admin'); return true; },
       setBank(u, a) { need(u, 'admin'); return put('setting', { id: 'bank', bank: str(a.bank, 80, true), holder: str(a.holder, 80, true), iban: iban(a.iban) }); },
@@ -260,6 +264,6 @@
       addUser: (a, role = pick(a.role, ['supplier', 'buyer'])) => { if (role !== 'admin' && a.agree !== true) fail('agree'); const x = put('user', { id: newId(), no: role === 'admin' ? 0 : nextNo(), role, status: role === 'supplier' ? 'pending' : 'ok', company: plain(a.company, 80, true), city: plain(a.city, 60, true, [String(a.company || '').trim()]), name: str(a.name, 80, true), phone: phoneNo(a.phone), reg: str(a.reg, 40, role === 'supplier'), created: now(), lang: a.lang === 'tr' || a.lang === 'ar' ? a.lang : role === 'supplier' ? 'tr' : 'ar', mail: true, ...(role !== 'admin' && { agreed: now() }) }); if (x.status === 'pending') admins().forEach(y => notify('suppliers', y.id)); return x; },
     };
   }
-  const out = { Core, RATE, PAY_DAYS, mask, waNo, CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, asksFor, TYPES, FABRICS, AGES, SEASONS, PHRASES };
+  const out = { Core, RATE, PAY_DAYS, FREE_FIRST, mask, waNo, CATS, CAT_OF, UNITS, INCO, CERTS, POWER, ASKS, asksFor, TYPES, FABRICS, AGES, SEASONS, PHRASES };
   if (typeof module === 'object' && module.exports) module.exports = out; else root.Platform = out;
 })(globalThis);
