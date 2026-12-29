@@ -51,6 +51,8 @@ globalThis.DEMO = (() => {
       if (n === 'register') { const x = core.addUser(a); as = x.id; store(); return core.call(as, 'me'); }
       if (n === 'erase') { core.call(as, n, a); for (const k in tr) delete tr[k]; return true; }
       if (n === 'dropDraft') { core.call(as, n, a); return true; }
+      if (n === 'inviteLink') return { token: 'demo' };
+      if (n === 'invite' || n === 'claim') throw { code: 'invite' };
       if (n === 'resetPassword') return { password: 'demo-only' };
       if (n === 'assist' || n === 'translate') { const who = as; return Bot[n](a, (x, y) => core.call(who, x, y), ask, trCache); }
       const out = core.call(as, n, a); if (n === 'overview') out.users.forEach(u => u.email = u.id + '@example.com'); return out;

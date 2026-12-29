@@ -15,11 +15,13 @@ sql.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
   CREATE TABLE IF NOT EXISTS login(email TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, hash TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS session(token TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS photo(id TEXT PRIMARY KEY, user TEXT NOT NULL, type TEXT NOT NULL, at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS invite(token TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, until INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS tr(id TEXT PRIMARY KEY, json TEXT NOT NULL);`);
 const Q = Object.fromEntries(Object.entries({
   put: 'INSERT INTO row VALUES(?,?,?) ON CONFLICT DO UPDATE SET json=excluded.json', rows: 'SELECT json FROM row WHERE kind=?',
   login: 'SELECT * FROM login WHERE email=?', addLogin: 'INSERT INTO login VALUES(?,?,?)', setHash: 'UPDATE login SET hash=? WHERE user=?', emails: 'SELECT user,email FROM login', emailOf: 'SELECT email FROM login WHERE user=?', delLogin: 'DELETE FROM login WHERE user=?', delPhoto: 'DELETE FROM photo WHERE id=?', clearTr: 'DELETE FROM tr',
   sess: 'SELECT user FROM session WHERE token=? AND until>?', addSess: 'INSERT INTO session VALUES(?,?,?)', delSess: 'DELETE FROM session WHERE token=?', delAll: 'DELETE FROM session WHERE user=?', old: 'DELETE FROM session WHERE until<?',
+  invite: 'SELECT user FROM invite WHERE token=? AND until>?', addInvite: 'INSERT OR REPLACE INTO invite VALUES(?,?,?)', delInvite: 'DELETE FROM invite WHERE user=?',
   getTr: 'SELECT json FROM tr WHERE id=?', addTr: 'INSERT OR REPLACE INTO tr VALUES(?,?)',
   photo: 'SELECT * FROM photo WHERE id=?', addPhoto: 'INSERT INTO photo VALUES(?,?,?,?)', nPhoto: 'SELECT count(*) n FROM photo WHERE user=?',
 }).map(([k, s]) => [k, sql.prepare(s)]));
@@ -99,6 +101,16 @@ async function api(name, req, res, uid, token, ip) {
     limit('n' + ip, 10); let u; try { u = core.addUser(a); } catch (e) { refund('n' + ip); throw e; } // a form with a mistake is not a new account
     Q.addLogin.run(m, u.id, h); start(res, u.id); return meOut(u.id);
   }
+  if (name === 'inviteLink') { // a new link ends the one before it
+    if (core.user(uid)?.role !== 'admin') fail('role', 403); const x = core.user(a.id); if (x?.status !== 'invited') fail('missing');
+    const t = randomBytes(24).toString('hex'); Q.addInvite.run(sha(t), x.id, Date.now() + 30 * DAY); return { token: t };
+  }
+  if (name === 'invite' || name === 'claim') {
+    limit('i' + ip, 60); const x = core.user(Q.invite.get(sha(String(a.token || '')), Date.now())?.user); if (x?.status !== 'invited') fail('invite');
+    if (name === 'invite') return { company: x.company, city: x.city, name: x.name, phone: x.phone, reg: x.reg, goods: core.prepared(x.id) };
+    const m = email(a.email), h = await hash(password(a.password)); if (Q.login.get(m)) fail('used');
+    core.claim(x.id, a); Q.addLogin.run(m, x.id, h); Q.delInvite.run(x.id); start(res, x.id); return meOut(x.id);
+  }
   if (name === 'login') {
     // Wrong passwords count per visitor, so a stranger cannot lock the owner out. 'm' stops guessing from many addresses
     const m = email(a.email), one = `m${m}|${ip}`; limit('a' + ip, 300); limit('l' + ip, 30); limit(one, 10); limit('m' + m, 100); const row = Q.login.get(m), ok = await same(String(a.password || '').slice(0, 200), row?.hash || decoy);
@@ -107,7 +119,7 @@ async function api(name, req, res, uid, token, ip) {
   if (name === 'logout') { if (token) Q.delSess.run(sha(token)); res.setHeader('set-cookie', cookie('', 0)); return null; }
   if (name === 'password') { if (!uid) fail('login', 401); limit('w' + uid, 10); const m = Q.emails.all().find(x => x.user === uid).email; if (!await same(String(a.old || '').slice(0, 200), Q.login.get(m).hash)) fail('wrong'); Q.setHash.run(await hash(password(a.password)), uid); Q.delAll.run(uid); start(res, uid); return true; }
   if (name === 'resetPassword') { // the operator hands the person a temporary password
-    if (core.user(uid)?.role !== 'admin') fail('role', 403); const x = core.user(a.id); if (!x || x.role === 'admin') fail('missing');
+    if (core.user(uid)?.role !== 'admin') fail('role', 403); const x = core.user(a.id); if (!x || x.role === 'admin' || x.invited) fail('missing');
     const pw = randomBytes(9).toString('base64url'); Q.setHash.run(await hash(pw), x.id); Q.delAll.run(x.id); return { password: pw };
   }
   if (uid) limit('u' + uid, 6000); else limit('g' + ip, 3000);
@@ -115,7 +127,7 @@ async function api(name, req, res, uid, token, ip) {
   if (name === 'mailTest') { if (!uid) fail('login', 401); limit('e' + uid, 3); return await mail.test(uid) || fail('mail', 502); }
   if (name === 'backupNow') { if (core.user(uid)?.role !== 'admin') fail('role', 403); limit('k' + uid, 5); return (backup.on && await backup.run()) || fail('backup', 502); }
   if (name === 'erase') {
-    const { photos } = core.call(uid, 'erase', a); Q.delAll.run(a.id); Q.delLogin.run(a.id); mail.wipe(a.id); Q.clearTr.run(); // the translation cache may hold this person's words
+    const { photos } = core.call(uid, 'erase', a); Q.delAll.run(a.id); Q.delLogin.run(a.id); Q.delInvite.run(a.id); mail.wipe(a.id); Q.clearTr.run(); // the translation cache may hold this person's words
     dropPhotos(photos); return true;
   }
   if (name === 'dropDraft') { dropPhotos(core.call(uid, name, a).photos); return true; }

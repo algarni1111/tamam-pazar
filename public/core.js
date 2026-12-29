@@ -255,7 +255,12 @@
         const d = put('draft', { id: old?.id || newId(), sup: x.id, state: 'open', ...goods(x, a, p => old?.photos.includes(p) || photoOk(u, p), true), created: old?.created || now() });
         if (!old) notify('draft', x.id); return d;
       },
-      setUser(u, { id, status }) { need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing'); const first = x.status === 'pending' && status === 'ok'; x.status = pick(status, ['ok', 'blocked']); put('user', x); if (first) notify('approved', x.id); return x; },
+      setUser(u, { id, status }) { need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing'); const first = x.status === 'pending' && status === 'ok'; x.status = pick(status, ['ok', 'blocked']); if (x.invited && status === 'ok') x.status = 'invited'; put('user', x); if (first) notify('approved', x.id); return x; },
+      // A supplier the operator knows. The account opens when the supplier accepts the terms through the invitation link
+      addSupplier(u, a) {
+        need(u, 'admin'); const p = phoneNo(a.phone); if ([...db.user.values()].some(x => x.role === 'supplier' && !x.erased && x.phone === p)) fail('known');
+        return put('user', { id: newId(), no: nextNo(), role: 'supplier', status: 'invited', invited: true, company: plain(a.company, 80, true), city: plain(a.city, 60, true, [String(a.company || '').trim()]), name: str(a.name, 80, true), phone: p, reg: str(a.reg, 40, false), created: now(), lang: 'tr', mail: true });
+      },
       // The person asked for deletion: identity and words go, the figures of deals stay for the accounts. Cannot be undone
       erase(u, { id }) {
         need(u, 'admin'); const x = get('user', id); if (x.role === 'admin') fail('role'); if (x.erased) fail('missing');
@@ -284,6 +289,12 @@
       call: (userId, name, args) => { if (!Object.hasOwn(api, name)) fail('missing'); return structuredClone(api[name](userId ? db.user.get(userId) || null : null, args && typeof args === 'object' ? args : {})); },
       user: id => db.user.get(id), talk: id => db.talk.get(id), waiting: () => [...db.user.values()].filter(x => x.status === 'pending').length,
       prepared: id => openDrafts(id).length,
+      // The invited supplier takes the account over. A tax number the operator has not seen waits for approval, like any other
+      claim(id, a) {
+        const x = db.user.get(id); if (x?.status !== 'invited') fail('invite'); if (a.agree !== true) fail('agree');
+        const reg = str(a.reg, 40, true), seen = x.reg === reg, more = { name: str(a.name, 80, true), phone: phoneNo(a.phone), reg, status: seen ? 'ok' : 'pending', agreed: now(), lang: a.lang === 'ar' ? 'ar' : 'tr' };
+        Object.assign(x, more); delete x.invited; put('user', x); if (!seen) admins().forEach(y => notify('suppliers', y.id)); return x;
+      },
       // Requests a supplier has goods for and has not answered, posted after a given time
       wanted: (id, since) => { const s = sells(id); return [...db.wish.values()].filter(w => openWish(w) && w.at > since && s.has(CAT_OF[w.type]) && !answers(w).some(t => t.sup === id)).length; },
       // Suppliers wait for the operator's approval; buyers start at once
