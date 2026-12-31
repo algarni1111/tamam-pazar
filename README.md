@@ -68,7 +68,7 @@
 - `public/core.js` قواعد التفاوض والصلاحيات
 - `mail.mjs` تنبيهات البريد
 - `telegram.mjs` نشر الطلبات في قناة تلقرام
-- `pages.mjs` صفحات البحث في Google (`/towels` و`/carpets` وغيرهما) مع `sitemap.xml` و`robots.txt`. إذا أضفت صفحة أضف اسمها في `LANDING` داخل `public/i18n.js`
+- `pages.mjs` صفحات البحث في Google (`/towels` و`/carpets` وغيرهما) مع `sitemap.xml` و`robots.txt`، وبيانات منظمة (JSON-LD) في كل صفحة، و`llms.txt` الذي يشرح المنصة للمساعدات الذكية. إذا غيّرت العمولة أو الشروط فراجع نص `llms.txt` في الملف نفسه. إذا أضفت صفحة أضف اسمها في `LANDING` داخل `public/i18n.js`
 - `backup.mjs` النسخ الاحتياطي والاستعادة
 - `server.mjs` الحسابات والحفظ والصور
 - `public/app.js` و`i18n.js` و`style.css` الواجهة ونصوصها بالعربية والتركية

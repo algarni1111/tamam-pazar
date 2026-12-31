@@ -45,7 +45,7 @@ const trCache = { get: k => { const r = Q.getTr.get(sha(k)); return r && JSON.pa
 let mail; const newId = () => randomBytes(9).toString('hex');
 const core = Core({ rows: Object.fromEntries(['user', 'listing', 'talk', 'setting', 'review', 'wish', 'draft'].map(k => [k, Q.rows.all(k).map(r => JSON.parse(r.json))])), save: (k, r) => Q.put.run(k, r.id, JSON.stringify(r)), newId, photoOk: (u, p) => Q.photo.get(p)?.user === u.id, notify: (...a) => mail?.note(...a) });
 const emailOf = id => Q.emailOf.get(id)?.email;
-const { TYPE_T: TYPE, UNIT_T: UNIT, NEED_T: NEED, CAT_NEED, BRAND } = vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';({ TYPE_T, UNIT_T, NEED_T, CAT_NEED, BRAND })');
+const { CAT_T: CAT, TYPE_T: TYPE, UNIT_T: UNIT, NEED_T: NEED, CAT_NEED, BRAND } = vm.runInNewContext(fs.readFileSync(path.join(here, 'public/i18n.js'), 'utf8') + ';({ CAT_T, TYPE_T, UNIT_T, NEED_T, CAT_NEED, BRAND })');
 mail = Mail({ sql, core, emailOf, env, prod: secure, TYPE });
 // The channel sees what a visitor sees
 const guest = (n, a) => core.call(null, n, a), telegram = Telegram({ sql, env, TYPE, UNIT, open: () => guest('wishes'), wish: id => { try { return guest('wish', { id }); } catch { return null; } }, translate: async id => claude && (await Bot.translate({ wish: id, lang: 'tr' }, guest, ask, trCache))[0]?.text });
@@ -81,7 +81,7 @@ const files = Object.fromEntries(fs.readdirSync(pub, { recursive: true }).filter
 files['/'] = files['/index.html'];
 // Text files are kept compressed: a third of the size on a slow phone line
 const packed = new Map(Object.values(files).filter(f => /\.(html|js|css|svg)$/.test(f)).map(f => [f, gzipSync(fs.readFileSync(f), { level: 9 })])), zips = req => /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-const landing = Pages({ index: fs.readFileSync(files['/'], 'utf8'), market: a => guest('market', a), TYPE, UNIT, NEED, CAT_NEED, BRAND });
+const landing = Pages({ index: fs.readFileSync(files['/'], 'utf8'), market: a => guest('market', a), CAT, TYPE, UNIT, NEED, CAT_NEED, BRAND });
 const LOST = '<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>الصفحة غير موجودة</title><body style="font-family:Tahoma,Arial,sans-serif;max-width:480px;margin:15vh auto;padding:0 20px;line-height:1.8"><h1 style="font-size:24px">الصفحة غير موجودة</h1><p><a href="/">افتح تمام بازار</a></p><p lang="tr" dir="ltr">Sayfa bulunamadı. <a href="/">Tamam Pazar’ı açın</a></p>';
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'", ...(secure && { 'strict-transport-security': 'max-age=31536000' }) };

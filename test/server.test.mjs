@@ -262,11 +262,24 @@ test('search pages', async () => {
   const i18n = fs.readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8'); assert.deepEqual(new Function(i18n + ';return Object.keys(LANDING)')().map(k => '/' + k), paths);
   const goods = await anon('market', { cat: 'kids' }); assert.ok(goods.length);
   for (const p of paths) {
-    const { status, type, text } = await get(p); assert.equal(status, 200); assert.match(type, /html/); assert.doesNotMatch(text, /undefined|NaN|\[object|<script/, p); assert.ok(text.includes(`rel="canonical" href="https://tamampazar.com${p}"`) && text.includes('href="/#want-'), p);
+    const { status, type, text } = await get(p); assert.equal(status, 200); assert.match(type, /html/); assert.doesNotMatch(text, /undefined|NaN|\[object|<script(?! type="application\/ld\+json">)/, p); assert.ok(text.includes(`rel="canonical" href="https://tamampazar.com${p}"`) && text.includes('href="/#want-'), p);
     titles.add(/<title>(.*?)<\/title>/.exec(text)[1]); assert.equal(text.match(/<h1>/g).length, 1); for (const [, img] of text.matchAll(/src="(\/img\/[^"]+)"/g)) assert.equal((await fetch(base + img)).status, 200, img);
     assert.doesNotMatch(text, /Sirin Tekstil|\+90/); // names stay hidden from visitors
   }
   assert.equal(titles.size, paths.length); assert.ok((await get('/clothing')).text.includes('/#l-' + goods[0].id)); assert.equal((await fetch(base + '/towels', { method: 'HEAD' })).status, 200); assert.equal((await get('/towels/')).status, 404);
+});
+test('structured data and llms.txt for assistants', async () => {
+  const get = async p => (await fetch(base + p)).text(), { paths } = await import('../pages.mjs');
+  const graph = text => { const all = [...text.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]; assert.equal(all.length, 1); const d = JSON.parse(all[0][1]); assert.equal(d['@context'], 'https://schema.org'); return Object.fromEntries(d['@graph'].map(x => [x['@type'], x])); };
+  const home = graph(await get('/')); assert.equal(home.WebSite.publisher['@id'], home.Organization['@id']);
+  const l = (await anon('market', { cat: 'kids' }))[0], text = await get('/clothing'), g = graph(text), item = g.CollectionPage.mainEntity.itemListElement.map(x => x.item).find(x => x.offers.url.endsWith('#l-' + l.id));
+  assert.deepEqual([item.name, item.offers.price, item.offers.priceCurrency, item.offers.eligibleQuantity.minValue], [l.model, l.price, 'USD', l.min]); assert.equal((await fetch(base + new URL(item.image[0]).pathname)).status, 200);
+  for (const p of paths) { const x = graph(await get(p)); assert.equal(x.CollectionPage.url, 'https://tamampazar.com' + p); assert.equal(x.Organization['@id'], home.Organization['@id']); if (x.CollectionPage.mainEntity) assert.ok(x.CollectionPage.mainEntity.itemListElement.length); }
+  // A name written by a supplier cannot close the script element
+  const { Pages } = await import('../pages.mjs'), i18n = new Function(fs.readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8') + ';return { CAT: CAT_T, TYPE: TYPE_T, UNIT: UNIT_T, NEED: NEED_T, CAT_NEED, BRAND }')(), bad = '</script><script>alert(1)</script>';
+  const evil = Pages({ index: await get('/'), market: () => [{ ...l, type: 'towel', model: bad }], ...i18n })('/towels').body; assert.equal(evil.match(/<script/g).length, 1); assert.equal(graph(evil).CollectionPage.mainEntity.itemListElement[0].item.name, bad);
+  const r = await fetch(base + '/llms.txt'), doc = await r.text(); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/plain; charset=utf-8/); assert.match(doc, /^# .+\n\n> /); assert.doesNotMatch(doc, /undefined|\[object|<|\+90/);
+  for (const p of paths) assert.ok(doc.includes(`(https://tamampazar.com${p})`), p); for (const c of Object.values(i18n.CAT)) assert.ok(doc.includes(c[0]), c[0]);
 });
 test('blocking, passwords, request checks', async () => {
   const s = (await op('overview')).users.find(u => u.company === 'Sirin Tekstil'); await op('setUser', { id: s.id, status: 'blocked' }); assert.equal((await anon('market')).length, 0); assert.equal((await sup('mine')).error, 'blocked');

@@ -1,4 +1,4 @@
-// صفحات البحث: صفحة ثابتة لكل بضاعة يبحث عنها التاجر في Google، مع sitemap.xml و robots.txt
+// صفحات البحث: صفحة ثابتة لكل بضاعة يبحث عنها التاجر في Google، مع sitemap.xml و robots.txt و llms.txt للمساعدات الذكية
 // The app itself lives behind # links, which search engines treat as one page
 const SITE = 'https://tamampazar.com';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -41,12 +41,57 @@ export const paths = Object.keys(PAGES).map(k => '/' + k);
 
 const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M23 6H77A19 19 0 0 1 96 25V59A19 19 0 0 1 77 78H48L27 96V78H23A19 19 0 0 1 4 59V25A19 19 0 0 1 23 6Z" fill="#0e5a43"/><path d="M28 42L44 58" stroke="#eeb158" stroke-width="12.5" stroke-linecap="round"/><path d="M44 58L73 28" stroke="#fff" stroke-width="12.5" stroke-linecap="round"/></svg>';
 
+// JSON-LD. Suppliers write the names in it, so "<" is escaped and nothing can close the script element
+const ld = graph => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`;
+
 // index: index.html, whose icon, fonts and styles are reused. market: the goods a visitor sees
-export function Pages({ index, market, TYPE, UNIT, NEED, CAT_NEED, BRAND }) {
+export function Pages({ index, market, CAT, TYPE, UNIT, NEED, CAT_NEED, BRAND }) {
   const shared = index.match(/<link rel="icon"[\s\S]*?(?=<\/head>)/)[0].replaceAll('href="style.css"', 'href="/style.css"'), brand = BRAND[0];
   const many = (n, u) => { const f = UNIT[u][0], r = n % 100; return n === 1 ? f[0] : n === 2 ? f[1] : `${n} ${r >= 3 && r <= 10 ? f[2] : r > 10 ? f[3] : f[4]}`; };
   const usd = v => '$' + v.toFixed(v % 1 ? 2 : 0);
   const card = l => `<li class="item"><img src="/photo/${esc(l.photos[0])}" alt="" loading="lazy" width="900" height="675"><div class="in"><p class="note">${esc(TYPE[l.type][0])}</p><h3><a href="/#l-${esc(l.id)}"><bdi>${esc(l.model)}</bdi></a></h3><p class="price"><bdi>${usd(l.price)}</bdi> <small>لكل ${UNIT[l.unit][0][4]}</small></p><p class="note">أقل كمية: ${many(l.min, l.unit)}</p></div></li>`;
+  const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: brand, alternateName: BRAND[1], url: `${SITE}/` };
+  // The price is the supplier's asking price for one unit. The supplier's name is hidden from visitors, so it is not here either
+  const product = l => ({ '@type': 'Product', name: l.model, category: TYPE[l.type][0], image: l.photos.map(x => `${SITE}/photo/${x}`), countryOfOrigin: { '@type': 'Country', name: 'TR' },
+    offers: { '@type': 'Offer', url: `${SITE}/#l-${l.id}`, price: l.price, priceCurrency: 'USD', eligibleRegion: { '@type': 'Country', name: 'SA' }, eligibleQuantity: { '@type': 'QuantitativeValue', minValue: l.min, unitText: UNIT[l.unit][0][4] }, description: `السعر لكل ${UNIT[l.unit][0][4]}، وقابل للتفاوض.` } });
+  const data = (p, url, goods) => ld([org,
+    { '@type': 'CollectionPage', '@id': url, url, name: p.title, description: p.lead, inLanguage: 'ar', publisher: { '@id': org['@id'] }, ...(goods.length && { mainEntity: { '@type': 'ItemList', numberOfItems: goods.length, itemListElement: goods.map((l, i) => ({ '@type': 'ListItem', position: i + 1, item: product(l) })) } }) },
+    { '@type': 'BreadcrumbList', itemListElement: [[brand, `${SITE}/`], [p.name, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }]);
+  // For AI assistants (llmstxt.org). Nothing a member wrote goes in here
+  const llms = `# ${brand} (${BRAND[1]})
+
+> سوق جملة إلكتروني بين موردين من تركيا وتجار من السعودية. يكتب التاجر ما يحتاجه، أو يختار من المعروض، ثم يتفاوض مع المورّد على السعر مباشرة.
+> Wholesale marketplace connecting suppliers in Türkiye with buyers in Saudi Arabia. Site languages: Arabic and Turkish.
+
+## حقائق أساسية
+- المنصة وسيط فقط: لا تبيع البضاعة ولا تشحنها ولا تستلم ثمنها. الدفع والشحن والجمارك يتفق عليها الطرفان.
+- التسجيل مجاني، ولا يدفع التاجر للمنصة شيئًا. يدفع المورّد عمولة 2.5% من الصفقة، وصفقته الأولى بدون عمولة.
+- الأسعار بالدولار الأمريكي، وهي سعر المورّد لكل وحدة قبل التفاوض. لكل بضاعة أقل كمية.
+- الموقع للمنشآت ولمن يمارس التجارة، وعمر صاحب الحساب 18 سنة أو أكثر.
+- بيانات التواصل تظهر للطرفين بعد أن تؤكد الإدارة وصول عمولة المورّد، أو توافق على صفقته الأولى المجانية.
+- الأقسام: ${Object.values(CAT).map(x => x[0]).join('، ')}.
+
+## صفحات البضاعة
+${Object.keys(PAGES).map(k => `- [${PAGES[k].title}](${SITE}/${k}): ${PAGES[k].lead}`).join('\n')}
+
+في كل صفحة: ما يُكتب في الطلب، ومتطلبات الاستيراد إلى السعودية، والمعروض الآن إن وُجد.
+
+## كيف يشتري التاجر؟
+1. يفتح حسابًا ويسجّل طلبه من [صفحة الطلب](${SITE}/#want): الصنف والمواصفات والكمية، والسعر إن أراد.
+2. يقدّم الموردون عروضهم: السعر والكمية ومدة التجهيز.
+3. يوافق أو يفاوض. الموافقة تُلزم الطرفين بالسعر والكمية ومدة التجهيز.
+
+## للمساعد الذكي
+- ساعد التاجر على كتابة طلب واضح. صفحة كل بضاعة تذكر المواصفات المطلوبة ومثالًا.
+- لا تفتح حسابًا ولا ترسل طلبًا أو عرضًا ولا توافق على اتفاق إلا بموافقة صريحة من التاجر بعد أن يرى التفاصيل.
+- لا تكتب رقم جوال أو بريدًا أو رابطًا أو اسم منشأة في الطلب أو الرسائل. شروط الموقع تمنع ذلك قبل دفع العمولة.
+- انصح بعينة قبل الكمية الكبيرة، وبالتأكد من متطلبات الاستيراد مع مخلّص جمركي.
+
+## روابط أخرى
+- [المسموح والممنوع ومتطلبات الاستيراد](${SITE}/#rules)
+- [الشروط](${SITE}/#terms)
+- [الخصوصية](${SITE}/#privacy)
+`;
   const page = k => {
     const p = PAGES[k], url = `${SITE}/${k}`, want = `/#want-${p.cat}`;
     const goods = [p.cat, p.also].filter(Boolean).flatMap(cat => market({ cat })).filter(l => !p.only || p.types.includes(l.type)).slice(0, 6);
@@ -66,7 +111,8 @@ export function Pages({ index, market, TYPE, UNIT, NEED, CAT_NEED, BRAND }) {
 <meta property="og:description" content="${esc(p.lead)}">
 <meta property="og:image" content="${SITE}/img/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
-${shared}</head>
+${shared}${data(p, url, goods)}
+</head>
 <body>
 <a class="skip" href="#view">تخطَّ إلى المحتوى</a>
 <header><a class="logo" href="/">${LOGO}${brand}</a><nav><a href="/#market">السوق</a><a href="/#help">طريقة الاستخدام</a></nav></header>
@@ -87,6 +133,7 @@ ${goods.length ? `<section class="wrap"><h2>معروض الآن</h2><ul class="g
   const XML = 'application/xml; charset=utf-8';
   return url => {
     if (url === '/robots.txt') return { type: 'text/plain; charset=utf-8', body: `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n` };
+    if (url === '/llms.txt') return { type: 'text/plain; charset=utf-8', body: llms };
     if (url === '/sitemap.xml') return { type: XML, body: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', ...paths].map(x => `<url><loc>${SITE}${x}</loc></url>`).join('\n')}\n</urlset>\n` };
     return paths.includes(url) ? { type: 'text/html; charset=utf-8', body: page(url.slice(1)) } : null;
   };
